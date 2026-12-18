@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ПАСХАЛКА.EXE — сайт с секретами</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --card: #1a1a2e;
+    --accent: #ffd166;
+    --accent2: #ef476f;
+    --accent3: #06d6a0;
+    --text: #eee;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  body.rainbow { animation: rainbow 3s linear infinite; }
+  @keyframes rainbow {
+    0%   { filter: hue-rotate(0deg); }
+    100% { filter: hue-rotate(360deg); }
+  }
+
+  body.night { background: #050505; }
+  body.night .card { background: #111; }
+
+  /* ---------- Слои-канвасы ---------- */
+  #matrixCanvas {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+  body.matrix-on #matrixCanvas { display: block; }
+
+  #catLayer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    overflow: hidden;
+  }
+  .falling-cat {
+    position: absolute;
+    top: -60px;
+    font-size: 2rem;
+    animation: catFall linear forwards;
+  }
+  @keyframes catFall {
+    to { transform: translateY(110vh) rotate(360deg); }
+  }
+
+  .confetti-piece {
+    position: fixed;
+    top: -20px;
+    width: 10px;
+    height: 14px;
+    z-index: 200;
+    pointer-events: none;
+    animation: confettiFall linear forwards;
+  }
+  @keyframes confettiFall {
+    to { transform: translateY(105vh) rotate(720deg); }
+  }
+
+  /* ---------- Шапка ---------- */
+  header {
+    padding: 1.2rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    position: sticky;
+    top: 0;
+    background: rgba(15,15,26,0.9);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+  }
+  #logo {
+    font-size: 1.4rem;
+    font-weight: 800;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.15s;
+  }
+  #logo:active { transform: scale(0.9) rotate(-5deg); }
+
+  #hintBtn {
+    background: none;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  #hintBtn:hover { background: rgba(255,209,102,0.15); }
+
+  /* ---------- Контент ---------- */
+  main { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; }
+
+  .hero { text-align: center; padding: 3rem 0; }
+  .hero h1 {
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p { margin-top: 1rem; color: #aaa; font-size: 1.1rem; }
+
+  .egg-progress {
+    margin-top: 2rem;
+    font-size: 1rem;
+    color: var(--accent3);
+  }
+  .egg-bar {
+    height: 8px;
+    background: #222;
+    border-radius: 4px;
+    margin-top: 0.5rem;
+    overflow: hidden;
+  }
+  .egg-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent3), var(--accent));
+    transition: width 0.5s;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 1.2rem;
+    margin-top: 2rem;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1.5rem;
+    border: 1px solid rgba(255,255,255,0.07);
+    transition: transform 0.2s;
+  }
+  .card:hover { transform: translateY(-4px); }
+  .card h3 { margin-bottom: 0.5rem; color: var(--accent); }
+  .card p { color: #bbb; font-size: 0.95rem; }
+
+  .btn-row {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 3rem;
+    flex-wrap: wrap;
+  }
+  .big-btn {
+    padding: 1rem 2rem;
+    font-size: 1.05rem;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: transform 0.15s;
+  }
+  .big-btn:active { transform: scale(0.95); }
+  .btn-danger  { background: var(--accent2); color: white; }
+  .btn-normal  { background: var(--accent3); color: #062; }
+
+  /* ---------- Футер ---------- */
+  footer {
+    text-align: center;
+    padding: 3rem 1rem 2rem;
+    color: #555;
+    font-size: 0.9rem;
+    user-select: none;
+  }
+  footer span { cursor: pointer; }
+
+  /* ---------- Тост ---------- */
+  #toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(150%);
+    background: var(--accent);
+    color: #111;
+    padding: 0.9rem 1.6rem;
+    border-radius: 30px;
+    font-weight: 700;
+    z-index: 500;
+    transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+    max-width: 90vw;
+    text-align: center;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ---------- Терминал ---------- */
+  #terminal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 400;
+    padding: 2rem;
+    font-family: 'Courier New', monospace;
+  }
+  #terminal.open { display: block; }
+  #termOut {
+    color: #0f0;
+    white-space: pre-wrap;
+    max-height: 70vh;
+    overflow-y: auto;
+    font-size: 1rem;
+    margin-bottom: 1rem;
+  }
+  #termInput {
+    width: 100%;
+    background: #000;
+    border: 1px solid #0f0;
+    color: #0f0;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0.6rem;
+  }
+
+  /* ---------- Оверлеи ---------- */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 450;
+    background: rgba(0,0,0,0.85);
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .overlay.open { display: flex; }
+  .overlay .close {
+    color: #888;
+    cursor: pointer;
+    font-size: 2rem;
+    margin-top: 1rem;
+  }
+  #answer42 { font-size: 8rem; color: var(--accent); font-weight: 900; }
+
+  #penguin {
+    position: fixed;
+    bottom: 0;
+    left: -80px;
+    font-size: 3rem;
+    z-index: 300;
+    display: none;
+  }
+  #penguin.walk { animation: walk 18s linear forwards; }
+  @keyframes walk {
+    from { left: -80px; }
+    to   { left: 105vw; }
+  }
+
+  /* ---------- Панель подсказок ---------- */
+  #hints {
+    display: none;
+    background: var(--card);
+    border: 1px dashed var(--accent);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-top: 2rem;
+  }
+  #hints.open { display: block; }
+  #hints ul { list-style: none; margin-top: 1rem; }
+  #hints li { padding: 0.3rem 0; color: #999; }
+  #hints li.found { color: var(--accent3); font-weight: 700; }
+  #hints li.found::before { content: '✅ '; }
+  #hints li:not(.found)::before { content: '🔒 '; }
+
+  .shake { animation: shake 0.4s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  @media (max-width: 600px) {
+    header { padding: 1rem; }
+    .hero { padding: 2rem 0; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrixCanvas"></canvas>
+<div id="catLayer"></div>
+<div id="penguin">🐧</div>
+
+<header>
+  <span id="logo">🥚 ПАСХАЛКА.EXE</span>
+  <button id="hintBtn">🕵️ Подсказки</button>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Сайт с пасхалками</h1>
+    <p>Обычный с виду сайт. На самом деле — нет.</p>
+    <div class="egg-progress">
+      Найдено секретов: <b id="eggCount">0</b> из 12
+      <div class="egg-bar"><div class="egg-bar-fill" id="eggBar"></div></div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <div class="card"><h3>🎮 Классика жанра</h3><p>Геймеры со стажем уже знают, что делать со стрелками на клавиатуре.</p></div>
+    <div class="card"><h3>⌨️ Печатай слова</h3><p>Просто начни печатать на клавиатуре. Слова бывают короткие. И пушистые.</p></div>
+    <div class="card"><h3>🖱️ Кликай подозрительное</h3><p>Логотип в шапке не так прост. Как и футер внизу страницы.</p></div>
+    <div class="card"><h3>💀 Терминал</h3><p>Настоящие хакеры не мышь, а клавиатуру. Попробуй представиться системой.</p></div>
+    <div class="card"><h3>🌙 Свет выключен</h3><p>Одно короткое русское слово — и сайт уснёт.</p></div>
+    <div class="card"><h3>🤫 Не нажимай</h3><p>Там внизу кнопка. Она честно предупреждает.</p></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="big-btn btn-danger" id="rickBtn">⚠️ НЕ НАЖИМАТЬ</button>
+    <button class="big-btn btn-normal" id="coffeeBtn">☕ Налить кофе</button>
+  </div>
+
+  <div id="hints">
+    <h3>🕵️ Твои находки</h3>
+    <ul id="hintList"></ul>
+  </div>
+</main>
+
+<footer>
+  <span id="footerSecret">© 2026, Пасхалка. Всё вымышлено, кроме пасхалок.</span>
+</footer>
+
+<div id="toast"></div>
+
+<div id="terminal">
+  <div id="termOut">ПАСХАЛКА-ОС v4.2.0
+(c) Все права отданы пингвину.
+Введи "help" для списка команд.</div>
+  <input id="termInput" placeholder="команда..." autocomplete="off">
+</div>
+
+<div class="overlay" id="overlay42">
+  <div id="answer42">42</div>
+  <p>Ответ на главный вопрос жизни, вселенной и всего такого.</p>
+  <p style="color:#888">Только вот вопрос ты так и не сформулировал.</p>
+  <span class="close" onclick="closeOverlay('overlay42')">&times;</span>
+</div>
+
+<div class="overlay" id="rickOverlay">
+  <div style="font-size:6rem">🕺</div>
+  <h2>Never gonna give you up...</h2>
+  <p>Ты только что был рикроллен. Это было неизбежно.</p>
+  <span class="close" onclick="closeOverlay('rickOverlay')">&times;</span>
+</div>
+
+<div class="overlay" id="godOverlay">
+  <h2 style="font-size:3rem"> IDDQD </h2>
+  <p>Режим бога активирован. Ты теперь бессмертны... в смысле, бессмертна эта вкладка.</p>
+  <span class="close" onclick="closeOverlay('godOverlay')">&times;</span>
+</div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   ХРАНИЛИЩЕ ПАСХАЛОК
+   ============================================================ */
+const EGGS = {
+  konami:   'Код Konami — вечная классика',
+  kot:      'Котопад',
+  matrix:   'Матрица тебя нашла',
+  night:    'Ночной режим',
+  hacker:   'Хакерский терминал',
+  fortytwo: 'Ответ на главный вопрос',
+  penguin:  'Пингвин-путешественник',
+  logo:     'Десять кликов по логотипу',
+  footer:   'Тройной клик в футере',
+  rick:     'Кнопка, которую не надо было нажимать',
+  spisok:   'Магическое слово-пароль',
+  iddqd:    'Чит из девяностых'
+};
+
+let found = new Set();
+try {
+  found = new Set(JSON.parse(localStorage.getItem('eggs') || '[]'));
+} catch (e) { found = new Set(); }
+
+function saveEggs() {
+  localStorage.setItem('eggs', JSON.stringify([...found]));
+}
+
+function findEgg(id) {
+  if (found.has(id)) return;
+  found.add(id);
+  saveEggs();
+  updateProgress();
+  toast('🥚 Пасхалка: ' + EGGS[id] + '!');
+  beep();
+  confetti();
+}
+
+function updateProgress() {
+  document.getElementById('eggCount').textContent = found.size;
+  document.getElementById('eggBar').style.width =
+    Math.round(found.size / Object.keys(EGGS).length * 100) + '%';
+  renderHints();
+}
+
+function renderHints() {
+  const list = document.getElementById('hintList');
+  list.innerHTML = '';
+  for (const [id, title] of Object.entries(EGGS)) {
+    const li = document.createElement('li');
+    li.textContent = title;
+    if (found.has(id)) li.classList.add('found');
+    list.appendChild(li);
+  }
+}
+
+/* ============================================================
+   ТОСТЫ, ЗВУК, КОНФЕТТИ
+   ============================================================ */
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 660;
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+  } catch (e) { /* без звука тоже нормально */ }
+}
+
+function confetti() {
+  const colors = ['#ffd166', '#ef476f', '#06d6a0', '#118ab2', '#f78c6b'];
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    piece.style.animationDelay = Math.random() * 0.5 + 's';
+    document.body.appendChild(piece);
+    piece.addEventListener('animationend', () => piece.remove());
+  }
+}
+
+/* ============================================================
+   КОД KONAMI
+   ============================================================ */
+const KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown',
+                'ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let konamiIndex = 0;
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (key === KONAMI[konamiIndex]) {
+    konamiIndex++;
+    if (konamiIndex === KONAMI.length) {
+      konamiIndex = 0;
+      findEgg('konami');
+      document.body.classList.add('rainbow');
+      toast('🌈 Секретный уровень разблокирован');
+      setTimeout(() => document.body.classList.remove('rainbow'), 9000);
+    }
+  } else {
+    konamiIndex = (key === KONAMI[0]) ? 1 : 0;
+  }
+});
+
+/* ============================================================
+   МАГИЧЕСКИЕ СЛОВА (печать на клавиатуре)
+   ============================================================ */
+let typeBuffer = '';
+const WORD_TRIGGERS = {
+  'кот':      () => catRain(),
+  'matrix':   () => toggleMatrix(),
+  'матрица':  () => toggleMatrix(),
+  'ночь':     () => toggleNight(),
+  'хакер':    () => openTerminal(),
+  '42':       () => show42(),
+  'пингвин':  () => penguinWalk(),
+  'пасхалка': () => showEggList(),
+  'iddqd':    () => godMode(),
+  'coffee':   () => pourCoffee()
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key.length !== 1) return;
+
+  typeBuffer = (typeBuffer + e.key.toLowerCase()).slice(-12);
+
+  for (const word in WORD_TRIGGERS) {
+    if (typeBuffer.endsWith(word)) {
+      typeBuffer = '';
+      WORD_TRIGGERS[word]();
+      return;
+    }
+  }
+});
+
+/* ============================================================
+   КОТОПАД
+   ============================================================ */
+function catRain() {
+  findEgg('kot');
+  const layer = document.getElementById('catLayer');
+  const cats = ['🐱','🐈','😹','😻','🙀','🐈‍⬛','😺'];
+  for (let i = 0; i < 40; i++) {
+    const cat = document.createElement('div');
+    cat.className = 'falling-cat';
+    cat.textContent = cats[Math.floor(Math.random() * cats.length)];
+    cat.style.left = Math.random() * 100 + 'vw';
+    cat.style.animationDuration = (2 + Math.random() * 3) + 's';
+    cat.style.animationDelay = Math.random() * 2 + 's';
+    cat.style.fontSize = (1.5 + Math.random() * 2) + 'rem';
+    layer.appendChild(cat);
+    cat.addEventListener('animationend', () => cat.remove());
+  }
+  toast('🐱 КОТОПАД! Мяу-мяу-мяу');
+}
+
+/* ============================================================
+   МАТРИЦА
+   ============================================================ */
+let matrixRunning = false;
+let matrixInterval = null;
+
+function toggleMatrix() {
+  if (matrixRunning) {
+    matrixRunning = false;
+    clearInterval(matrixInterval);
+    document.body.classList.remove('matrix-on');
+    toast('Проснулся, Нео?');
+    return;
+  }
+  findEgg('matrix');
+  matrixRunning = true;
+  document.body.classList.add('matrix-on');
+
+  const canvas = document.getElementById('matrixCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const chars = '01アイウエオカキクケコサシスセソタチツテト';
+  const fontSize = 16;
+  const columns = Math.floor(canvas.width / fontSize);
+  const drops = Array(columns).fill(0);
+
+  clearInterval(matrixInterval);
+  matrixInterval = setInterval(() => {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#0f0';
+    ctx.font = fontSize + 'px monospace';
+
+    for (let i = 0; i < drops.length; i++) {
+      const ch = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+        drops[i] = 0;
+      }
+      drops[i]++;
+    }
+  }, 50);
+
+  toast('🟢 Добро пожаловать в Матрицу');
+}
+
+/* ============================================================
+   НОЧНОЙ РЕЖИМ
+   ============================================================ */
+function toggleNight() {
+  findEgg('night');
+  document.body.classList.toggle('night');
+  toast(document.body.classList.contains('night') ? '🌙 Тихо-тихо...' : '☀️ Свет включён');
+}
+
+/* ============================================================
+   ТЕРМИНАЛ
+   ============================================================ */
+function openTerminal() {
+  findEgg('hacker');
+  document.getElementById('terminal').classList.add('open');
+  document.getElementById('termInput').focus();
+}
+
+function closeTerminal() {
+  document.getElementById('terminal').classList.remove('open');
+}
+
+function termPrint(text) {
+  const out = document.getElementById('termOut');
+  out.textContent += '\n' + text;
+  out.scrollTop = out.scrollHeight;
+}
+
+function runCommand(cmd) {
+  const c = cmd.trim().toLowerCase();
+  if (!c) return;
+
+  termPrint('> ' + cmd);
+
+  switch (c) {
+    case 'help':
+      termPrint('Доступные команды:\n' +
+        '  help     — этот список\n' +
+        '  whoami   — кто ты такой\n' +
+        '  ls       — что тут лежит\n' +
+        '  sudo     — получить суперсилы\n' +
+        '  coffee   — заварить кофе\n' +
+        '  eggs     — прогресс пасхалок\n' +
+        '  matrix   — смотри глубже\n' +
+        '  exit     — выйти из матрицы');
+      break;
+    case 'whoami':
+      termPrint('user: гость с горячим сердцем и холодным кофе');
+      break;
+    case 'ls':
+      termPrint('секреты/  мысли/  пустота/  ещё_пасхалки(скрыто)');
+      break;
+    case 'sudo':
+      termPrint('Поздравляю, у тебя права root. Используй их с умом.');
+      findEgg('hacker');
+      break;
+    case 'coffee':
+      termPrint('☕ Кофе заварен. Крепость: тактическая.');
+      break;
+    case 'eggs':
+      termPrint('Найдено ' + found.size + ' из ' + Object.keys(EGGS).length);
+      break;
+    case 'matrix':
+      termPrint('Просыпайся...');
+      closeTerminal();
+      toggleMatrix();
+      break;
+    case 'exit':
+      termPrint('Выйти из матрицы нельзя. Только отключиться.');
+      setTimeout(closeTerminal, 1200);
+      break;
+    default:
+      termPrint('команда не найдена: ' + c + ' (попробуй help)');
+  }
+}
+
+document.getElementById('termInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    runCommand(e.target.value);
+    e.target.value = '';
+  }
+  if (e.key === 'Escape') closeTerminal();
+});
+
+document.getElementById('terminal').addEventListener('click', (e) => {
+  if (e.target.id === 'terminal') closeTerminal();
+});
+
+/* ============================================================
+   ОТВЕТ 42
+   ============================================================ */
+function show42() {
+  findEgg('fortytwo');
+  document.getElementById('overlay42').classList.add('open');
+}
+
+function closeOverlay(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+/* ============================================================
+   ПИНГВИН
+   ============================================================ */
+function penguinWalk() {
+  findEgg('penguin');
+  const p = document.getElementById('penguin');
+  p.classList.remove('walk');
+  void p.offsetWidth; /* перезапуск анимации */
+  p.style.display = 'block';
+  p.classList.add('walk');
+  p.addEventListener('animationend', () => {
+    p.style.display = 'none';
+  }, { once: true });
+  toast('🐧 Пингвин ушёл по своим делам');
+}
+
+/* ============================================================
+   СПИСОК ПАСХАЛОК (секретное слово)
+   ============================================================ */
+function showEggList() {
+  findEgg('spisok');
+  document.getElementById('hints').classList.add('open');
+  document.getElementById('hints').scrollIntoView({ behavior: 'smooth' });
+  renderHints();
+  toast('📋 Вот они, все до единой');
+}
+
+/* ============================================================
+   IDDQD
+   ============================================================ */
+function godMode() {
+  findEgg('iddqd');
+  document.getElementById('godOverlay').classList.add('open');
+}
+
+/* ============================================================
+   КОФЕ
+   ============================================================ */
+function pourCoffee() {
+  if (found.has('fortytwo')) {
+    toast('☕ Кофе + 42 = смысл жизни почти получен');
+  } else {
+    toast('☕ Кофе налит. Но что-то ещё не хватает...');
+  }
+}
+
+/* ============================================================
+   ЛОГОТИП: 10 КЛИКОВ
+   ============================================================ */
+let logoClicks = 0;
+document.getElementById('logo').addEventListener('click', () => {
+  logoClicks++;
+  if (logoClicks === 5)  toast('Хм, лого как-то дёргается... ещё немного');
+  if (logoClicks >= 10) {
+    findEgg('logo');
+    document.getElementById('logo').classList.add('shake');
+    setTimeout(() => document.getElementById('logo').classList.remove('shake'), 500);
+    logoClicks = -100; /* не даём заново спамить */
+  }
+});
+
+/* ============================================================
+   ФУТЕР: ТРОЙНОЙ КЛИК
+   ============================================================ */
+let footerClicks = 0;
+let footerTimer = null;
+document.getElementById('footerSecret').addEventListener('click', () => {
+  footerClicks++;
+  clearTimeout(footerTimer);
+  footerTimer = setTimeout(() => footerClicks = 0, 800);
+  if (footerClicks >= 3) {
+    footerClicks = 0;
+    findEgg('footer');
+    penguinWalk();
+  }
+});
+
+/* ============================================================
+   РИКРОЛЛ
+   ============================================================ */
+document.getElementById('rickBtn').addEventListener('click', () => {
+  findEgg('rick');
+  document.getElementById('rickOverlay').classList.add('open');
+  confetti();
+});
+
+/* ============================================================
+   ПАНЕЛЬ ПОДСКАЗОК
+   ============================================================ */
+document.getElementById('hintBtn').addEventListener('click', () => {
+  const h = document.getElementById('hints');
+  h.classList.toggle('open');
+  renderHints();
+});
+
+/* ============================================================
+   МЕЛОЧИ
+   ============================================================ */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeOverlay('overlay42');
+    closeOverlay('rickOverlay');
+    closeOverlay('godOverlay');
+    closeTerminal();
+  }
+});
+
+document.getElementById('coffeeBtn').addEventListener('click', pourCoffee);
+
+/* послание для тех, кто открыл консоль */
+console.log('%c🥚 Ага, поймали!', 'font-size:2rem; color:#ffd166;');
+console.log('%cНастоящие пасхалки живут не тут. Но слово «пасхалка» на странице тебе поможет.', 'color:#06d6a0; font-size:1.1rem;');
+
+/* инициализация */
+updateProgress();
+</script>
+</body>
+</html>

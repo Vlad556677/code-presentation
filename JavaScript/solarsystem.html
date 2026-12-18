@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Симуляция Солнечной системы — с финалом</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050508; overflow: hidden; }
+  canvas { display: block; }
+  #panel {
+    position: fixed; top: 12px; left: 12px; z-index: 10;
+    background: rgba(20, 22, 34, .85); color: #cfd8ff;
+    font: 13px/1.5 system-ui, sans-serif; padding: 12px 16px;
+    border-radius: 10px; user-select: none;
+  }
+  #panel label { display: block; margin-top: 6px; }
+  #panel input[type=range] { width: 170px; }
+  button {
+    background: #2b3a67; color: #fff; border: 0; border-radius: 6px;
+    padding: 4px 12px; cursor: pointer; margin: 8px 6px 0 0;
+  }
+  button:disabled { opacity: .4; cursor: default; }
+  #restart { display: none; background: #7a1f2b; }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="panel">
+  <div>Год: <b id="year">0</b> <span id="countdown" style="opacity:.7"></span></div>
+  <label>Скорость: <span id="spdVal">0.5</span> лет/с
+    <input type="range" id="speed" min="0.02" max="20" step="0.01" value="0.5">
+  </label>
+  <label><input type="checkbox" id="trails" checked> Следы орбит</label>
+  <label><input type="checkbox" id="labels" checked> Подписи</label>
+  <button id="pause">Пауза</button>
+  <button id="jump">⏩ +100 000 лет</button>
+  <button id="restart">↺ Перезапустить</button>
+  <div>Колесо — масштаб, мышь — перетаскивание</div>
+</div>
+
+<script>
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() {
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+}
+addEventListener('resize', resize); resize();
+
+// a — большая полуось (а.е.), e — эксцентриситет, T — период (лет), R — радиус точки
+const planets = [
+  { name: 'Меркурий', a: 0.387, e: 0.2056, T: 0.241, R: 2.5, color: '#b1adad' },
+  { name: 'Венера',   a: 0.723, e: 0.0068, T: 0.615, R: 4.0, color: '#e6c97a' },
+  { name: 'Земля',    a: 1.000, e: 0.0167, T: 1.000, R: 4.2, color: '#4f9cff' },
+  { name: 'Марс',     a: 1.524, e: 0.0934, T: 1.881, R: 3.2, color: '#e0704a' },
+  { name: 'Юпитер',   a: 5.203, e: 0.0489, T: 11.86, R: 9.0, color: '#d9a066' },
+  { name: 'Сатурн',   a: 9.537, e: 0.0565, T: 29.45, R: 8.0, color: '#e3d9a0' },
+  { name: 'Уран',     a: 19.19, e: 0.0457, T: 84.02, R: 6.0, color: '#9fd8e0' },
+  { name: 'Нептун',   a: 30.07, e: 0.0113, T: 164.8, R: 5.8, color: '#5a7fff' },
+];
+
+const SUN_DEATH = 1000000; // год гибели Солнца
+
+// Состояние сцены
+let phase = 'stable';      // stable -> nova -> collapse
+let novaT = 0;             // время с начала раздува Солнца
+let collapseT = 0;         // время с момента взрыва
+let particles = [], shocks = [], flash = 0;
+let sunGone = false;
+let stars = generateStars();
+
+function generateStars() {
+  return Array.from({ length: 300 }, () => ({
+    x: Math.random() * 3000, y: Math.random() * 3000,
+    r: Math.random() * 1.5 + 0.5, a: Math.random() * 0.7 + 0.2,
+  }));
+}
+
+function resetWorld() {
+  t = 0; phase = 'stable'; novaT = 0; collapseT = 0;
+  sunGone = false; flash = 0; bhR = 0;
+  particles = []; shocks = [];
+  planets.forEach(p => { delete p.sp; p.dead = false; p.M = Math.random() * 2 * Math.PI; });
+  stars = generateStars();
+}
+
+// Решение уравнения Кеплера M = E - e·sin(E) методом Ньютона
+function keplerE(M, e) {
+  let E = M;
+  for (let i = 0; i < 6; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
+}
+
+// Позиция планеты в момент t (лет), в а.е. относительно Солнца
+function pos(p, t) {
+  const M = 2 * Math.PI * t / p.T + p.M;
+  const E = keplerE(((M % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), p.e);
+  return {
+    x: p.a * (Math.cos(E) - p.e),
+    y: p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E),
+  };
+}
+
+// Преобразование а.е. -> экран
+let scale = 30;            // пикселей на а.е.
+const pan = { x: 0, y: 0 };
+function toScreen(x, y) {
+  return { sx: W / 2 + x * scale + pan.x, sy: H / 2 - y * scale + pan.y };
+}
+
+let t = 0;                 // модельное время в годах
+let paused = false;
+let yearsPerSec = 0.5;
+let last = performance.now();
+let bhR = 0;               // радиус чёрной дыры на экране
+
+const speedInput = document.getElementById('speed');
+const spdVal = document.getElementById('spdVal');
+const yearEl = document.getElementById('year');
+const countdownEl = document.getElementById('countdown');
+const restartBtn = document.getElementById('restart');
+
+speedInput.addEventListener('input', () => {
+  yearsPerSec = +speedInput.value;
+  spdVal.textContent = yearsPerSec < 1 ? yearsPerSec.toFixed(2) : yearsPerSec.toFixed(1);
+});
+document.getElementById('pause').onclick = e => {
+  paused = !paused;
+  e.target.textContent = paused ? 'Продолжить' : 'Пауза';
+};
+document.getElementById('jump').onclick = () => { t += 100000; };
+restartBtn.onclick = () => { resetWorld(); restartBtn.style.display = 'none'; };
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  const mx = e.clientX - W / 2 - pan.x, my = e.clientY - H / 2 - pan.y;
+  pan.x -= mx * (k - 1);
+  pan.y -= my * (k - 1);
+  scale *= k;
+}, { passive: false });
+
+let drag = null;
+canvas.addEventListener('mousedown', e => drag = { x: e.clientX, y: e.clientY });
+addEventListener('mousemove', e => {
+  if (!drag) return;
+  pan.x += e.clientX - drag.x;
+  pan.y += e.clientY - drag.y;
+  drag = { x: e.clientX, y: e.clientY };
+});
+addEventListener('mouseup', () => drag = null);
+
+// --- Сверхновая ---
+
+function explode() {
+  phase = 'collapse'; collapseT = 0; sunGone = true; flash = 1;
+  const s = toScreen(0, 0);
+  shocks.push({ r: 5, v: 900, a: 1 });
+  shocks.push({ r: 2, v: 450, a: 0.8 });
+  const colors = ['#fff3c0', '#ffb347', '#ff6b35', '#ffe9a0'];
+  for (let i = 0; i < 260; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const sp = 60 + Math.random() * 520;
+    particles.push({
+      x: s.sx, y: s.sy,
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      life: 1, decay: 0.22 + Math.random() * 0.4,
+      r: 1 + Math.random() * 2.5,
+      color: colors[(Math.random() * colors.length) | 0],
+    });
+  }
+  // Планетам назначаем спиральное падение к центру
+  planets.forEach(p => {
+    if (p.dead) return;
+    const r = pos(p, t);
+    p.sp = { ang: Math.atan2(r.y, r.x), dist: Math.hypot(r.x, r.y) };
+  });
+}
+
+function spawnBurst(sx, sy, n, color) {
+  for (let i = 0; i < n; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const sp = 30 + Math.random() * 120;
+    particles.push({
+      x: sx, y: sy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      life: 1, decay: 1.2, r: 1 + Math.random() * 1.5, color,
+    });
+  }
+}
+
+function updateCollapse(dt) {
+  const c = toScreen(0, 0);
+
+  for (const p of planets) {
+    if (p.dead) continue;
+    // Спиральное падение: радиус тает, угловая скорость растёт у горизонта событий
+    p.sp.dist *= Math.exp(-dt * 0.9);
+    p.sp.ang += dt * 2.2 / Math.max(0.25, p.sp.dist);
+    if (p.sp.dist * scale < bhR + 6) {
+      p.dead = true;
+      const s = toScreen(p.sp.dist * Math.cos(p.sp.ang), p.sp.dist * Math.sin(p.sp.ang));
+      spawnBurst(s.sx, s.sy, 12, p.color);
+    }
+  }
+}
+
+function draw() {
+  const now = performance.now();
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+
+  if (!paused) {
+    if (phase === 'stable') {
+      t += dt * yearsPerSec;
+      if (t >= SUN_DEATH) { phase = 'nova'; novaT = 0; }
+    } else if (phase === 'nova') {
+      novaT += dt;
+      if (novaT >= 1.4) explode();
+    } else if (phase === 'collapse') {
+      collapseT += dt;
+      updateCollapse(dt);
+    }
+  }
+
+  const c = toScreen(0, 0);
+
+  // Фон и звёзды (в коллапсе они стекаются к центру и исчезают)
+  ctx.fillStyle = '#050508';
+  ctx.fillRect(0, 0, W, H);
+  const pull = phase === 'collapse' ? Math.max(0, 1 - collapseT * 0.12) : 1;
+  if (pull > 0.02) {
+    for (const s of stars) {
+      let sx = ((s.x + pan.x * 0.1) % W + W) % W;
+      let sy = ((s.y + pan.y * 0.1) % H + H) % H;
+      sx = c.sx + (sx - c.sx) * pull;
+      sy = c.sy + (sy - c.sy) * pull;
+      ctx.globalAlpha = s.a * pull;
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
+      ctx.fillRect(sx, sy, s.r, s.r);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // Солнце / красный гигант / чёрная дыра
+  let sunR = 0;
+  if (!sunGone) {
+    if (phase === 'stable') {
+      sunR = 9;
+      drawGlow(c, 40, '#fff3c0', 'rgba(255,200,60,.5)', 'rgba(255,180,40,0)');
+      ctx.fillStyle = '#ffd75e';
+      ctx.beginPath(); ctx.arc(c.sx, c.sy, sunR, 0, 7); ctx.fill();
+    } else {
+      // Фаза раздува: Солнце разбухает и багровеет, поглощая внутренние планеты
+      const k = novaT / 1.4;
+      sunR = 9 + k * k * 180;
+      drawGlow(c, sunR * 3.2, 'rgba(255,120,60,.9)', 'rgba(255,90,40,.35)', 'rgba(255,60,30,0)');
+      ctx.fillStyle = '#ff6a3d';
+      ctx.beginPath(); ctx.arc(c.sx, c.sy, sunR, 0, 7); ctx.fill();
+    }
+  } else {
+    bhR = Math.min(18, collapseT * 14);
+  }
+
+  const showTrails = document.getElementById('trails').checked && phase !== 'collapse';
+  const showLabels = document.getElementById('labels').checked;
+
+  for (const p of planets) {
+    if (p.dead) continue;
+
+    let x, y;
+    if (p.sp) {
+      x = p.sp.dist * Math.cos(p.sp.ang);
+      y = p.sp.dist * Math.sin(p.sp.ang);
+    } else {
+      ({ x, y } = pos(p, t));
+    }
+
+    if (showTrails) {
+      ctx.strokeStyle = p.color + '44';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 128; i++) {
+        const E = 2 * Math.PI * i / 128;
+        const ox = p.a * (Math.cos(E) - p.e);
+        const oy = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E);
+        const s = toScreen(ox, oy);
+        i === 0 ? ctx.moveTo(s.sx, s.sy) : ctx.lineTo(s.sx, s.sy);
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+
+    const s = toScreen(x, y);
+
+    // В фазе раздува планеты внутри гиганта погибают
+    if (!sunGone && sunR > 9 && Math.hypot(s.sx - c.sx, s.sy - c.sy) < sunR) {
+      p.dead = true;
+      spawnBurst(s.sx, s.sy, 10, p.color);
+      continue;
+    }
+
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(s.sx, s.sy, p.R, 0, 7); ctx.fill();
+
+    if (showLabels) {
+      ctx.fillStyle = '#cfd8ff';
+      ctx.font = '12px system-ui';
+      ctx.fillText(p.name, s.sx + p.R + 5, s.sy + 4);
+    }
+  }
+
+  // Ударные волны сверхновой
+  for (const sh of shocks) {
+    if (!paused) { sh.r += sh.v * dt; sh.v *= Math.pow(0.7, dt); sh.a -= dt * 0.55; }
+    if (sh.a > 0) {
+      ctx.strokeStyle = `rgba(255,200,120,${Math.max(0, sh.a)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(c.sx, c.sy, sh.r, 0, 7); ctx.stroke();
+    }
+  }
+  shocks = shocks.filter(sh => sh.a > 0);
+
+  // Частицы взрыва: разлетаются и засасываются обратно в ЧД
+  for (const q of particles) {
+    if (!paused) {
+      q.life -= q.decay * dt;
+      if (bhR > 1) {
+        const dx = c.sx - q.x, dy = c.sy - q.y;
+        const d = Math.hypot(dx, dy) + 1;
+        const f = Math.min(3200, 90000 / d) * dt;
+        q.vx += dx / d * f;
+        q.vy += dy / d * f;
+        q.vx *= 0.995; q.vy *= 0.995;
+        if (d < bhR + 4) q.life = 0;
+      }
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+    }
+    if (q.life > 0) {
+      ctx.globalAlpha = Math.max(0, q.life);
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  particles = particles.filter(q => q.life > 0);
+
+  // Чёрная дыра: чёрное ядро + светящийся аккреционный диск
+  if (bhR > 0) {
+    ctx.save();
+    const ring = ctx.createRadialGradient(c.sx, c.sy, bhR * 0.5, c.sx, c.sy, bhR * 2.6);
+    ring.addColorStop(0, 'rgba(255,180,90,.9)');
+    ring.addColorStop(0.45, 'rgba(255,120,50,.35)');
+    ring.addColorStop(1, 'rgba(255,100,40,0)');
+    ctx.fillStyle = ring;
+    ctx.beginPath(); ctx.arc(c.sx, c.sy, bhR * 2.6, 0, 7); ctx.fill();
+
+    // Вращающиеся дуги диска
+    const rot = collapseT * 2;
+    ctx.strokeStyle = 'rgba(255,200,130,.75)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(c.sx, c.sy, bhR * 1.5, rot + i * 2.1, rot + i * 2.1 + 1.4);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(c.sx, c.sy, bhR * 0.55, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffcf8f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.sx, c.sy, bhR * 0.58, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Вспышка сверхновой
+  if (flash > 0.01) {
+    if (!paused) flash *= Math.exp(-dt * 1.8);
+    ctx.fillStyle = `rgba(255,255,255,${flash})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Панель
+  yearEl.textContent = Math.round(t).toLocaleString('ru-RU');
+  if (phase === 'stable') {
+    const left = SUN_DEATH - t;
+    countdownEl.textContent = `· до взрыва: ${Math.round(left).toLocaleString('ru-RU')} лет`;
+  } else if (phase === 'nova') {
+    countdownEl.textContent = '· Солнце раздувается!';
+  } else {
+    countdownEl.textContent = '· Чёрная дыра поглощает всё';
+  }
+  if (phase === 'collapse' && collapseT > 2.5) restartBtn.style.display = 'inline-block';
+
+  requestAnimationFrame(draw);
+}
+
+function drawGlow(c, r, c0, c1, c2) {
+  const g = ctx.createRadialGradient(c.sx, c.sy, 0, c.sx, c.sy, r);
+  g.addColorStop(0, c0);
+  g.addColorStop(0.4, c1);
+  g.addColorStop(1, c2);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(c.sx, c.sy, r, 0, 7); ctx.fill();
+}
+
+draw();
+</script>
+</body>
+</html>

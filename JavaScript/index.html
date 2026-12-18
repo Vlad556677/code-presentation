@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Орфокорректор</title>
+  <style>
+    body {
+      text-align: center;
+      margin: 20px;
+      font-family: Verdana, Arial, sans-serif;
+    }
+    h1 {
+      font-size: 48px;
+    }
+    .text {
+      min-height: 300px;
+      min-width: 500px;
+      border: 1px solid #000;
+      text-align: left;
+      padding: 10px;
+      font-size: 18px;
+      box-shadow: 6px 10px 9px 0px rgba(0, 0, 0, 0.75);
+    }
+    button {
+      margin-top: 15px;
+      padding: 10px 25px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Орфокорректор</h1>
+  <p>Напишите текст с ошибками и нажмите пробел, Enter или кнопку ниже.</p>
+  
+  <textarea id="text_field" class="text"></textarea>
+  <br>
+  <button id="check_btn">Исправить ошибки</button>
+
+  <script>
+    var dict = {
+      "сваю": "свою",
+      "превет": "привет",
+      "дила": "дела",
+      "карова": "корова",
+      "малако": "молоко",
+      "сабака": "собака",
+      "краснае": "красное",
+      "яблока": "яблоко",
+      "ошыбка": "ошибка",
+      "ашибка": "ошибка",
+      "програмирование": "программирование"
+    };
+
+    var field = document.getElementById("text_field");
+    var btn = document.getElementById("check_btn");
+
+    function fixText() {
+      var words = field.value.split(/(\s+)/);
+      var changed = false;
+
+      for (var i = 0; i < words.length; i++) {
+        var lower = words[i].toLowerCase();
+        if (dict[lower]) {
+          // Сохраняем заглавную букву, если слово начиналось с неё
+          if (words[i][0] === words[i][0].toUpperCase()) {
+            words[i] = dict[lower][0].toUpperCase() + dict[lower].slice(1);
+          } else {
+            words[i] = dict[lower];
+          }
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        field.value = words.join("");
+      }
+    }
+
+    // Проверка при вводе пробела или Enter
+    field.addEventListener("input", function () {
+      var val = field.value;
+      if (val.endsWith(" ") || val.endsWith("\n")) {
+        fixText();
+      }
+    });
+
+    // Проверка по нажатию на кнопку
+    btn.addEventListener("click", fixText);
+  </script>
+</body>
+</html>
