@@ -1,0 +1,17 @@
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\Pacman_Vishnevskiy_Narkevich.exe.config
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\Pacman_Vishnevskiy_Narkevich.exe
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\Pacman_Vishnevskiy_Narkevich.pdb
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.Audio.dll
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.Graphics.dll
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.System.dll
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.Window.dll
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.Audio.xml
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.Graphics.xml
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.System.xml
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\bin\x64\Debug\SFML.Window.xml
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\obj\x64\Debug\Pacman_Vishnevskiy_Narkevich.csproj.AssemblyReference.cache
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\obj\x64\Debug\Pacman_Vishnevskiy_Narkevich.csproj.CoreCompileInputs.cache
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\obj\x64\Debug\Pacman_V.0626665D.Up2Date
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\obj\x64\Debug\Pacman_Vishnevskiy_Narkevich.exe
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\obj\x64\Debug\Pacman_Vishnevskiy_Narkevich.pdb
+C:\Users\User30_03\Documents\Vishnevskiy_Misherikov 111RY\Pacman_Vishnevskiy_Narkevich\obj\x64\Debug\Pacman_Vishnevskiy_Narkevich.exe.config
