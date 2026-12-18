@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>To-Do на Python и JS</title>
+    <style>
+        body { font-family: sans-serif; max-width: 500px; margin: 40px auto; }
+        input { padding: 8px; width: 70%; }
+        button { padding: 8px 12px; cursor: pointer; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 8px; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <h2>Список задач</h2>
+    
+    <div>
+        <input type="text" id="taskInput" placeholder="Введите новую задачу...">
+        <button onclick="addTask()">Добавить</button>
+    </div>
+
+    <ul id="taskList"></ul>
+
+    <script>
+        // Загрузка задач при открытии страницы
+        async function loadTasks() {
+            const response = await fetch('/api/tasks');
+            const tasks = await response.json();
+            
+            const list = document.getElementById('taskList');
+            list.innerHTML = ''; // Очищаем текущий список
+            
+            tasks.forEach(task => {
+                const li = document.createElement('li');
+                li.textContent = task.title;
+                list.appendChild(li);
+            });
+        }
+
+        // Отправка новой задачи на Python-сервер
+        async function addTask() {
+            const input = document.getElementById('taskInput');
+            const title = input.value.trim();
+            if (!title) return;
+
+            await fetch('/api/tasks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title })
+            });
+
+            input.value = ''; // Очищаем поле ввода
+            loadTasks();      // Обновляем список на экране
+        }
+
+        // Запускаем загрузку при старте
+        loadTasks();
+    </script>
+</body>
+</html>

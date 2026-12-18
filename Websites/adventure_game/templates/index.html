@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Action Roguelike — Python & JS</title>
+    <style>
+        body {
+            background-color: #101014;
+            color: #eee;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 20px;
+            padding: 20px;
+            margin: 0;
+            user-select: none;
+        }
+        .game-container { position: relative; }
+        canvas {
+            background-color: #18181f;
+            border: 3px solid #3a3a4a;
+            border-radius: 8px;
+            cursor: crosshair;
+            display: block;
+        }
+        #bossBarContainer {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #ff3d00;
+            border-radius: 8px;
+            padding: 5px;
+            display: none;
+            text-align: center;
+        }
+        #bossHpFill {
+            height: 16px;
+            background: linear-gradient(90deg, #b71c1c, #ff3d00);
+            width: 100%;
+            transition: width 0.1s;
+        }
+        .sidebar {
+            width: 300px;
+            background: #1a1a22;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #2e2e3a;
+        }
+        h2 { margin-top: 0; color: #ff9800; }
+        .bar-bg { background: #333; height: 22px; border-radius: 6px; overflow: hidden; margin-bottom: 10px; position: relative; }
+        .hp-fill { background: #e53935; height: 100%; transition: width 0.15s; }
+        .xp-fill { background: #43a047; height: 100%; transition: width 0.15s; }
+        .bar-label { position: absolute; width: 100%; text-align: center; top: 0; line-height: 22px; font-size: 13px; font-weight: bold; }
+        .stats { background: #24242f; padding: 12px; border-radius: 6px; margin: 15px 0; line-height: 1.8; }
+        .upgrade-box { background: #2d2218; border: 1px solid #ff9800; padding: 10px; border-radius: 6px; display: none; margin-bottom: 15px; }
+        button {
+            width: 100%; padding: 9px; margin-top: 6px; border: none; border-radius: 4px;
+            background: #ff9800; color: #000; font-weight: bold; cursor: pointer;
+        }
+        button:hover { background: #ffb74d; }
+        .controls-hint { font-size: 13px; color: #999; margin-top: 15px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div id="bossBarContainer">
+        <div style="font-size: 13px; font-weight: bold; color: #ff8a65; margin-bottom: 3px;">🐉 ДРЕВНИЙ ДРАКОН</div>
+        <div id="bossHpFill"></div>
+    </div>
+    <canvas id="game" width="768" height="512"></canvas>
+</div>
+
+<div class="sidebar">
+    <h2 id="floorLabel">Этаж 1</h2>
+
+    <div class="bar-bg">
+        <div class="hp-fill" id="hpFill"></div>
+        <div class="bar-label" id="hpText">HP: 100/100</div>
+    </div>
+
+    <div class="bar-bg">
+        <div class="xp-fill" id="xpFill"></div>
+        <div class="bar-label" id="xpText">Уровень 1 (0/60)</div>
+    </div>
+
+    <div class="stats">
+        <div>🔥 Урон пули: <b id="uiDmg">15</b></div>
+        <div>⚡ Перезарядка: <b id="uiRate">350 мс</b></div>
+        <div>👟 Скорость: <b id="uiSpeed">3.2</b></div>
+        <div>👾 Осталось врагов: <b id="uiEnemies">0</b></div>
+    </div>
+
+    <div class="upgrade-box" id="upgradeBox">
+        <div style="color: #ffb74d; font-weight: bold;">🌟 Доступно улучшений: <span id="uiPoints">0</span></div>
+        <button onclick="buyUpgrade('dmg')">+6 к Урону</button>
+        <button onclick="buyUpgrade('rate')">+18% Скорострельность</button>
+        <button onclick="buyUpgrade('speed')">+0.4 Скорость бега</button>
+        <button onclick="buyUpgrade('hp')">+30 Макс. HP и лечение</button>
+    </div>
+
+    <button onclick="startGame()" style="background: #3a3a4a; color: #fff;">🔄 Новая игра</button>
+
+    <div class="controls-hint">
+        <b>Управление:</b><br>
+        • <b>W A S D</b> — свободный бег<br>
+        • <b>ЛКМ (зажать)</b> — стрельба в курсор<br>
+        • Убейте всех врагов, чтобы открыть лестницу 🪜<br>
+        • <b>Каждый 3-й этаж — БОСС!</b>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const TILE = 32;
+
+    let playerStats = {};
+    let level = null;
+    let player = { x: 0, y: 0, radius: 13, invuln: 0 };
+    let bullets = [];
+    let enemyBullets = [];
+    let keys = {};
+    let mouse = { x: 0, y: 0, down: false };
+    let lastShot = 0;
+    let gameOver = false;
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+    canvas.addEventListener('mousemove', e => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+    });
+    canvas.addEventListener('mousedown', () => mouse.down = true);
+    window.addEventListener('mouseup', () => mouse.down = false);
+
+    async function startGame() {
+        const res = await fetch('/api/new_game', { method: 'POST' });
+        const data = await res.json();
+        loadState(data);
+        gameOver = false;
+    }
+
+    async function goNextFloor() {
+        const res = await fetch('/api/next_floor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ floor: level.floor, hp: playerStats.hp })
+        });
+        const data = await res.json();
+        loadState(data);
+    }
+
+    async function buyUpgrade(stat) {
+        const res = await fetch('/api/upgrade', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stat })
+        });
+        const data = await res.json();
+        playerStats = data.player;
+        updateUI();
+    }
+
+    function loadState(data) {
+        playerStats = data.player;
+        level = data.level;
+        player.x = level.player_start.x;
+        player.y = level.player_start.y;
+        bullets = [];
+        enemyBullets = [];
+        updateUI();
+    }
+
+    function isWall(x, y) {
+        const col = Math.floor(x / TILE);
+        const row = Math.floor(y / TILE);
+        if (row < 0 || row >= level.grid.length || col < 0 || col >= level.grid[0].length) return true;
+        return level.grid[row][col] === 1;
+    }
+
+    function canMoveTo(nx, ny, r) {
+        return !isWall(nx - r, ny - r) && !isWall(nx + r, ny - r) &&
+               !isWall(nx - r, ny + r) && !isWall(nx + r, ny + r);
+    }
+
+    function update() {
+        if (!level || gameOver) return;
+
+        let dx = 0, dy = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+        if (dx !== 0 || dy !== 0) {
+            const len = Math.hypot(dx, dy);
+            dx = (dx / len) * playerStats.speed;
+            dy = (dy / len) * playerStats.speed;
+
+            if (canMoveTo(player.x + dx, player.y, player.radius)) player.x += dx;
+            if (canMoveTo(player.x, player.y + dy, player.radius)) player.y += dy;
+        }
+
+        if (player.invuln > 0) player.invuln--;
+
+        const now = Date.now();
+        if (mouse.down && now - lastShot >= playerStats.fire_rate) {
+            const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+            bullets.push({
+                x: player.x,
+                y: player.y,
+                vx: Math.cos(angle) * 7.5,
+                vy: Math.sin(angle) * 7.5,
+                dmg: playerStats.dmg
+            });
+            lastShot = now;
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            let b = bullets[i];
+            b.x += b.vx;
+            b.y += b.vy;
+
+            if (isWall(b.x, b.y)) {
+                bullets.splice(i, 1);
+                continue;
+            }
+
+            for (let j = level.enemies.length - 1; j >= 0; j--) {
+                let e = level.enemies[j];
+                if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + 5) {
+                    e.hp -= b.dmg;
+                    bullets.splice(i, 1);
+
+                    if (e.hp <= 0) {
+                        const xpEarned = e.xp;
+                        level.enemies.splice(j, 1);
+                        fetch('/api/gain_xp', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ xp: xpEarned })
+                        }).then(r => r.json()).then(d => {
+                            playerStats = d.player;
+                            updateUI();
+                        });
+                    }
+                    updateUI();
+                    break;
+                }
+            }
+        }
+
+        level.enemies.forEach(e => {
+            const dist = Math.hypot(player.x - e.x, player.y - e.y);
+
+            if (dist < 320 || e.is_boss) {
+                const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                const vx = Math.cos(angle) * e.speed;
+                const vy = Math.sin(angle) * e.speed;
+
+                if (canMoveTo(e.x + vx, e.y, e.radius)) e.x += vx;
+                if (canMoveTo(e.x, e.y + vy, e.radius)) e.y += vy;
+
+                if (e.is_boss && Math.random() < 0.03) {
+                    enemyBullets.push({
+                        x: e.x, y: e.y,
+                        vx: Math.cos(angle) * 4.2,
+                        vy: Math.sin(angle) * 4.2,
+                        dmg: e.dmg
+                    });
+                }
+            }
+
+            if (dist < player.radius + e.radius && player.invuln === 0) {
+                damagePlayer(e.dmg);
+            }
+        });
+
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+            let eb = enemyBullets[i];
+            eb.x += eb.vx;
+            eb.y += eb.vy;
+
+            if (isWall(eb.x, eb.y)) {
+                enemyBullets.splice(i, 1);
+            } else if (Math.hypot(eb.x - player.x, eb.y - player.y) < player.radius + 6) {
+                damagePlayer(eb.dmg);
+                enemyBullets.splice(i, 1);
+            }
+        }
+
+        for (let i = level.items.length - 1; i >= 0; i--) {
+            let item = level.items[i];
+            if (Math.hypot(player.x - item.x, player.y - item.y) < player.radius + 12) {
+                playerStats.hp = Math.min(playerStats.max_hp, playerStats.hp + 35);
+                level.items.splice(i, 1);
+                updateUI();
+            }
+        }
+
+        if (level.enemies.length === 0) {
+            if (Math.hypot(player.x - level.stairs.x, player.y - level.stairs.y) < 22) {
+                goNextFloor();
+            }
+        }
+    }
+
+    function damagePlayer(amount) {
+        if (player.invuln > 0) return;
+        playerStats.hp = Math.max(0, playerStats.hp - amount);
+        player.invuln = 45;
+        updateUI();
+        if (playerStats.hp <= 0) {
+            gameOver = true;
+        }
+    }
+
+    function draw() {
+        if (!level) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let r = 0; r < level.grid.length; r++) {
+            for (let c = 0; c < level.grid[r].length; c++) {
+                ctx.fillStyle = level.grid[r][c] === 1 ? '#2b2b36' : '#16161d';
+                ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+            }
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = '24px Arial';
+        ctx.globalAlpha = level.enemies.length === 0 ? 1.0 : 0.25;
+        ctx.fillText('🪜', level.stairs.x, level.stairs.y);
+        ctx.globalAlpha = 1.0;
+
+        level.items.forEach(it => ctx.fillText('🧪', it.x, it.y));
+
+        ctx.fillStyle = '#00e5ff';
+        bullets.forEach(b => {
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.fillStyle = '#ff3d00';
+        enemyBullets.forEach(eb => {
+            ctx.beginPath();
+            ctx.arc(eb.x, eb.y, 7, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        level.enemies.forEach(e => {
+            ctx.font = e.is_boss ? '44px Arial' : '24px Arial';
+            ctx.fillText(e.emoji, e.x, e.y);
+
+            if (!e.is_boss) {
+                ctx.fillStyle = '#d32f2f';
+                ctx.fillRect(e.x - 14, e.y - 20, 28 * (e.hp / e.max_hp), 4);
+            }
+        });
+
+        ctx.font = '26px Arial';
+        if (player.invuln % 6 < 3) {
+            ctx.fillText(gameOver ? '🪦' : '🧙‍♂️', player.x, player.y);
+        }
+
+        if (gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#ff5252';
+            ctx.font = 'bold 42px Segoe UI';
+            ctx.fillText('ВЫ ПОГИБЛИ', canvas.width / 2, canvas.height / 2 - 20);
+            ctx.fillStyle = '#fff';
+            ctx.font = '18px Segoe UI';
+            ctx.fillText('Нажмите «Новая игра» справа, чтобы попробовать снова', canvas.width / 2, canvas.height / 2 + 25);
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('floorLabel').textContent = level.is_boss_floor
+            ? `🔥 Этаж ${level.floor} — БОСС!` : `Этаж ${level.floor}`;
+
+        document.getElementById('hpFill').style.width = `${(playerStats.hp / playerStats.max_hp) * 100}%`;
+        document.getElementById('hpText').textContent = `HP: ${playerStats.hp} / ${playerStats.max_hp}`;
+
+        document.getElementById('xpFill').style.width = `${(playerStats.xp / playerStats.next_xp) * 100}%`;
+        document.getElementById('xpText').textContent = `Уровень ${playerStats.lvl} (${playerStats.xp} / ${playerStats.next_xp})`;
+
+        document.getElementById('uiDmg').textContent = playerStats.dmg;
+        document.getElementById('uiRate').textContent = `${playerStats.fire_rate} мс`;
+        document.getElementById('uiSpeed').textContent = playerStats.speed;
+        document.getElementById('uiEnemies').textContent = level.enemies.length;
+
+        const upgBox = document.getElementById('upgradeBox');
+        upgBox.style.display = playerStats.points > 0 ? 'block' : 'none';
+        document.getElementById('uiPoints').textContent = playerStats.points;
+
+        const boss = level.enemies.find(e => e.is_boss);
+        const bossBar = document.getElementById('bossBarContainer');
+        if (boss) {
+            bossBar.style.display = 'block';
+            document.getElementById('bossHpFill').style.width = `${(boss.hp / boss.max_hp) * 100}%`;
+        } else {
+            bossBar.style.display = 'none';
+        }
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    startGame();
+    gameLoop();

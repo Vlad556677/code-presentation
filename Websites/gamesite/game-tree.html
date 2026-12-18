@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ИГРОТЕКА — три мини-игры</title>
+<style>
+  :root{
+    --bg:#0a0b10; --card:#14161d; --card2:#1b1e27;
+    --accent:#7c5cff; --accent2:#22d3ee;
+    --text:#f2f3f7; --muted:#9aa1b1; --border:#252936;
+    --ok:#34d399; --warn:#f59e0b; --danger:#ff4655;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);line-height:1.55;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh}
+  .wrap{max-width:880px;margin:0 auto;padding:26px 16px 50px}
+
+  .head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+  .logo{font-size:24px;font-weight:900;letter-spacing:1px}
+  .logo span{background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .head .sub{color:var(--muted);font-size:13px}
+
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+  .tab{
+    background:var(--card);border:1px solid var(--border);color:var(--muted);
+    padding:11px 17px;border-radius:11px;cursor:pointer;font-size:14px;font-weight:600;
+    font-family:inherit;transition:.2s;
+  }
+  .tab:hover{color:#fff;border-color:#3a4054}
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .panel{
+    display:none;background:var(--card);border:1px solid var(--border);
+    border-radius:16px;padding:26px;
+  }
+  .panel.active{display:block}
+  .panel h2{font-size:23px;margin-bottom:6px}
+  .panel .hint{color:var(--muted);font-size:14px;margin-bottom:20px}
+
+  input[type=number]{
+    background:var(--bg);border:1px solid var(--border);color:var(--text);
+    padding:13px;border-radius:10px;font-size:16px;font-family:inherit;width:100%;
+  }
+  input:focus{outline:none;border-color:var(--accent)}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--accent);color:#fff;border:none;cursor:pointer;
+    padding:13px 24px;border-radius:10px;font-size:15px;font-weight:600;
+    font-family:inherit;transition:.2s;
+  }
+  .btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+  .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .btn-outline:hover{background:var(--card2);border-color:var(--muted);transform:none;filter:none}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row input{flex:1;min-width:160px}
+
+  .range-info{font-size:14px;color:var(--muted);margin-bottom:16px}
+  .range-info b{color:var(--text);font-size:16px}
+
+  .msg{min-height:30px;font-size:17px;font-weight:700;margin:16px 0 6px}
+  .msg.ok{color:var(--ok)}
+  .msg.low{color:#93c5fd}
+  .msg.high{color:#fcd34d}
+  .msg.warn{color:var(--danger)}
+  .msg.neutral{color:var(--muted)}
+
+  .stats{font-size:14px;color:var(--muted)}
+  .stats b{color:var(--text);font-size:15px}
+
+  .history{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;min-height:32px}
+  .chip{padding:6px 12px;border-radius:8px;background:var(--card2);
+    border:1px solid var(--border);font-size:13px;font-weight:700}
+  .chip.low{border-color:#3b82f6;color:#93c5fd}
+  .chip.high{border-color:#f59e0b;color:#fcd34d}
+  .chip.hit{border-color:var(--ok);color:#6ee7b7;background:rgba(52,211,153,.1)}
+
+  /* RPS */
+  .rps-choices{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:22px 0}
+  .rps-choice{
+    background:var(--card2);border:2px solid var(--border);color:var(--text);
+    width:100px;height:100px;border-radius:16px;cursor:pointer;
+    font-size:44px;display:flex;align-items:center;justify-content:center;
+    transition:.15s;
+  }
+  .rps-choice:hover:not(:disabled){border-color:var(--accent);transform:translateY(-4px)}
+  .rps-choice:disabled{opacity:.45;cursor:not-allowed}
+  .rps-result{
+    text-align:center;font-size:19px;font-weight:800;min-height:34px;margin:8px 0 16px;
+  }
+  .rps-result.win{color:var(--ok)}
+  .rps-result.lose{color:var(--danger)}
+  .rps-result.draw{color:var(--warn)}
+  .rps-fight{display:flex;justify-content:center;align-items:center;gap:24px;margin:10px 0 18px;font-size:52px}
+  .rps-fight span{opacity:.35;transition:.3s}
+  .rps-fight span.revealed{opacity:1}
+  .scoreboard{display:flex;justify-content:center;gap:28px;font-size:15px;color:var(--muted);margin-bottom:8px}
+  .scoreboard b{color:var(--text);font-size:19px;display:block;text-align:center}
+
+  /* Stroop */
+  .stroop-stage{
+    text-align:center;padding:24px 0 6px;min-height:120px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+  }
+  .stroop-word{font-size:52px;font-weight:900;letter-spacing:2px;line-height:1.1}
+  .stroop-question{color:var(--muted);font-size:14px;margin-top:8px}
+  .stroop-timer{font-size:14px;color:var(--muted);margin-top:6px}
+  .stroop-timer b{color:var(--accent2)}
+  .stroop-buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:22px}
+  @media(min-width:560px){.stroop-buttons{grid-template-columns:repeat(4,1fr)}}
+  .color-btn{
+    border:none;cursor:pointer;padding:18px 8px;border-radius:12px;
+    font-size:15px;font-weight:800;font-family:inherit;color:#fff;
+    transition:.15s;
+  }
+  .color-btn:hover:not(:disabled){transform:translateY(-3px);filter:brightness(1.12)}
+  .color-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .color-btn[data-color="red"]{background:#e23b3b}
+  .color-btn[data-color="blue"]{background:#3b7be2}
+  .color-btn[data-color="green"]{background:#27a35b}
+  .color-btn[data-color="yellow"]{background:#d1a919;color:#1a1a1a}
+  .stroop-feedback{text-align:center;font-size:16px;font-weight:700;min-height:26px;margin-top:14px}
+  .stroop-feedback.ok{color:var(--ok)}
+  .stroop-feedback.bad{color:var(--danger)}
+  .stroop-start{margin-top:8px}
+  .stroop-summary{text-align:center;margin-top:10px;font-size:14px;color:var(--muted)}
+  .stroop-summary b{color:var(--text);font-size:17px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div class="logo">ИГРО<span>ТЕКА</span></div>
+    <div class="sub">три мини-игры на одном экране</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('guess', this)">🎯 Угадай число</button>
+    <button class="tab" onclick="switchTab('rps', this)">✊ Камень-ножницы-бумага</button>
+    <button class="tab" onclick="switchTab('stroop', this)">🧠 Тест на внимательность</button>
+  </div>
+
+  <!-- =============== ИГРА 1: Угадай число =============== -->
+  <div class="panel active" id="panel-guess">
+    <h2>Угадай число</h2>
+    <p class="hint">Компьютер загадал число от 1 до 100. После каждой попытки — подсказка «больше» или «меньше». Постарайся угадать за минимум ходов.</p>
+
+    <div class="range-info">Возможный диапазон: <b id="g-range">1 — 100</b></div>
+    <div class="row">
+      <input id="g-input" type="number" min="1" max="100" placeholder="Число от 1 до 100">
+      <button class="btn" onclick="guessCheck()">Проверить</button>
+    </div>
+    <div class="msg" id="g-msg"></div>
+    <div class="stats">Попыток: <b id="g-attempts">0</b></div>
+    <div class="history" id="g-history"></div>
+    <button class="btn btn-outline" onclick="guessNew()">Новая игра</button>
+  </div>
+
+  <!-- =============== ИГРА 2: Камень-ножницы-бумага =============== -->
+  <div class="panel" id="panel-rps">
+    <h2>Камень, ножницы, бумага</h2>
+    <p class="hint">Выберите свой ход — компьютер выберет случайный. Счёт ведётся до перезапуска.</p>
+
+    <div class="scoreboard">
+      <div>Вы<b id="rps-player">0</b></div>
+      <div>Ничьи<b id="rps-draw">0</b></div>
+      <div>Компьютер<b id="rps-computer">0</b></div>
+    </div>
+
+    <div class="rps-fight">
+      <span id="rps-pick-player">❔</span>
+      <span id="rps-vs" style="font-size:24px;opacity:.6">VS</span>
+      <span id="rps-pick-computer">❔</span>
+    </div>
+
+    <div class="rps-result" id="rps-result"></div>
+
+    <div class="rps-choices">
+      <button class="rps-choice" data-choice="rock" onclick="rpsPlay('rock')">✊</button>
+      <button class="rps-choice" data-choice="scissors" onclick="rpsPlay('scissors')">✌️</button>
+      <button class="rps-choice" data-choice="paper" onclick="rpsPlay('paper')">✋</button>
+    </div>
+
+    <div style="text-align:center">
+      <button class="btn btn-outline" onclick="rpsReset()">Сбросить счёт</button>
+    </div>
+  </div>
+
+  <!-- =============== ИГРА 3: Тест на внимательность =============== -->
+  <div class="panel" id="panel-stroop">
+    <h2>Тест на внимательность (Струп)</h2>
+    <p class="hint">Появляется слово-название цвета, написанное другим цветом. Нужно нажать кнопку того цвета, <b>которым написано слово</b>, а не того, что написано. У вас 3 секунды на ответ.</p>
+
+    <div class="stroop-stage">
+      <div class="stroop-word" id="s-word">—</div>
+      <div class="stroop-question" id="s-question">Нажмите «Старт», чтобы начать</div>
+      <div class="stroop-timer" id="s-timer"></div>
+    </div>
+
+    <div class="stroop-buttons">
+      <button class="color-btn" data-color="red" onclick="stroopAnswer('red')" disabled>Красный</button>
+      <button class="color-btn" data-color="blue" onclick="stroopAnswer('blue')" disabled>Синий</button>
+      <button class="color-btn" data-color="green" onclick="stroopAnswer('green')" disabled>Зелёный</button>
+      <button class="color-btn" data-color="yellow" onclick="stroopAnswer('yellow')" disabled>Жёлтый</button>
+    </div>
+
+    <div class="stroop-feedback" id="s-feedback"></div>
+
+    <div style="text-align:center;margin-top:14px">
+      <button class="btn stroop-start" id="s-start" onclick="stroopStart()">Старт</button>
+      <button class="btn btn-outline stroop-start" onclick="stroopReset()">Сброс</button>
+    </div>
+
+    <div class="stroop-summary">
+      Правильно: <b id="s-correct">0</b> из <b id="s-total">0</b> •
+      Среднее время реакции: <b id="s-avg">—</b>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ================== ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ================== */
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(function(b){ b.classList.remove("active"); });
+  document.querySelectorAll(".panel").forEach(function(p){ p.classList.remove("active"); });
+  btn.classList.add("active");
+  document.getElementById("panel-" + name).classList.add("active");
+}
+
+/* ================== ИГРА 1: УГАДАЙ ЧИСЛО ================== */
+var gSecret = 0, gAttempts = 0, gLow = 1, gHigh = 100, gOver = false;
+
+function guessNew() {
+  gSecret = Math.floor(Math.random() * 100) + 1;
+  gAttempts = 0; gLow = 1; gHigh = 100; gOver = false;
+  var input = document.getElementById("g-input");
+  input.value = ""; input.disabled = false;
+  document.getElementById("g-history").innerHTML = "";
+  var msg = document.getElementById("g-msg");
+  msg.textContent = "Поехали! Введите первое предположение.";
+  msg.className = "msg neutral";
+  document.getElementById("g-attempts").textContent = "0";
+  guessRangeLabel();
+  input.focus();
+}
+
+function guessRangeLabel() {
+  document.getElementById("g-range").textContent = gLow + " — " + gHigh;
+}
+
+function guessCheck() {
+  if (gOver) return;
+  var input = document.getElementById("g-input");
+  var msg = document.getElementById("g-msg");
+  var v = parseInt(input.value, 10);
+
+  if (isNaN(v) || v < 1 || v > 100) {
+    msg.textContent = "⚠️ Введите целое число от 1 до 100";
+    msg.className = "msg warn";
+    return;
+  }
+
+  gAttempts++;
+  document.getElementById("g-attempts").textContent = gAttempts;
+
+  var chip = document.createElement("span");
+  chip.className = "chip";
+  chip.textContent = v;
+  document.getElementById("g-history").appendChild(chip);
+
+  if (v === gSecret) {
+    gOver = true;
+    input.disabled = true;
+    chip.classList.add("hit");
+    var rank = gAttempts <= 5 ? "🏆 Легенда!" :
+               gAttempts <= 8 ? "🔥 Отличный результат!" :
+                                 "🙂 Неплохо, но можно быстрее.";
+    msg.textContent = "🎉 Угадал! Это было " + gSecret + ". Попыток: " + gAttempts + ". " + rank;
+    msg.className = "msg ok";
+  } else if (v < gSecret) {
+    if (v + 1 > gLow) gLow = v + 1;
+    chip.classList.add("low");
+    msg.textContent = "📈 Больше! Загаданное число больше " + v;
+    msg.className = "msg low";
+  } else {
+    if (v - 1 < gHigh) gHigh = v - 1;
+    chip.classList.add("high");
+    msg.textContent = "📉 Меньше! Загаданное число меньше " + v;
+    msg.className = "msg high";
+  }
+
+  guessRangeLabel();
+  input.value = "";
+  if (!gOver) input.focus();
+}
+
+document.getElementById("g-input").addEventListener("keydown", function(e){
+  if (e.key === "Enter") guessCheck();
+});
+
+/* ================== ИГРА 2: КАМЕНЬ-НОЖНИЦЫ-БУМАГА ================== */
+var rpsScore = { player: 0, computer: 0, draw: 0 };
+var RPS_EMOJI = { rock: "✊", scissors: "✌️", paper: "✋" };
+var RPS_NAME = { rock: "камень", scissors: "ножницы", paper: "бумага" };
+var rpsLocked = false;
+
+function rpsPlay(playerChoice) {
+  if (rpsLocked) return;
+  rpsLocked = true;
+
+  var btns = document.querySelectorAll(".rps-choice");
+  btns.forEach(function(b){ b.disabled = true; });
+
+  var pPick = document.getElementById("rps-pick-player");
+  var cPick = document.getElementById("rps-pick-computer");
+  var result = document.getElementById("rps-result");
+
+  pPick.textContent = RPS_EMOJI[playerChoice];
+  pPick.classList.add("revealed");
+
+  // Анимация "прокрутки" выбора компьютера
+  var spin = 0;
+  var spinTimer = setInterval(function(){
+    var keys = ["rock","scissors","paper"];
+    cPick.textContent = RPS_EMOJI[keys[spin % 3]];
+    cPick.classList.add("revealed");
+    spin++;
+    if (spin > 8) {
+      clearInterval(spinTimer);
+      finishRps(playerChoice);
+    }
+  }, 70);
+}
+
+function finishRps(playerChoice) {
+  var keys = ["rock","scissors","paper"];
+  var computerChoice = keys[Math.floor(Math.random() * 3)];
+  var cPick = document.getElementById("rps-pick-computer");
+  cPick.textContent = RPS_EMOJI[computerChoice];
+
+  var result = document.getElementById("rps-result");
+  var outcome;
+
+  if (playerChoice === computerChoice) {
+    outcome = "draw";
+    rpsScore.draw++;
+    result.textContent = "Ничья — у обоих " + RPS_NAME[playerChoice];
+    result.className = "rps-result draw";
+  } else if (
+    (playerChoice === "rock" && computerChoice === "scissors") ||
+    (playerChoice === "scissors" && computerChoice === "paper") ||
+    (playerChoice === "paper" && computerChoice === "rock")
+  ) {
+    outcome = "win";
+    rpsScore.player++;
+    result.textContent = "Вы победили! " + capitalize(RPS_NAME[playerChoice]) + " бьёт " + RPS_NAME[computerChoice];
+    result.className = "rps-result win";
+  } else {
+    outcome = "lose";
+    rpsScore.computer++;
+    result.textContent = "Вы проиграли. " + capitalize(RPS_NAME[computerChoice]) + " бьёт " + RPS_NAME[playerChoice];
+    result.className = "rps-result lose";
+  }
+
+  document.getElementById("rps-player").textContent = rpsScore.player;
+  document.getElementById("rps-computer").textContent = rpsScore.computer;
+  document.getElementById("rps-draw").textContent = rpsScore.draw;
+
+  setTimeout(function(){
+    document.querySelectorAll(".rps-choice").forEach(function(b){ b.disabled = false; });
+    rpsLocked = false;
+  }, 500);
+}
+
+function rpsReset() {
+  rpsScore = { player: 0, computer: 0, draw: 0 };
+  document.getElementById("rps-player").textContent = "0";
+  document.getElementById("rps-computer").textContent = "0";
+  document.getElementById("rps-draw").textContent = "0";
+  document.getElementById("rps-result").textContent = "";
+  document.getElementById("rps-result").className = "rps-result";
+  document.getElementById("rps-pick-player").textContent = "❔";
+  document.getElementById("rps-pick-computer").textContent = "❔";
+  document.getElementById("rps-pick-player").classList.remove("revealed");
+  document.getElementById("rps-pick-computer").classList.remove("revealed");
+}
+
+function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+/* ================== ИГРА 3: СТРУП-ТЕСТ ================== */
+var STROOP_COLORS = {
+  red:    { name: "Красный",  hex: "#e23b3b" },
+  blue:   { name: "Синий",    hex: "#3b7be2" },
+  green:  { name: "Зелёный",  hex: "#27a35b" },
+  yellow: { name: "Жёлтый",   hex: "#d1a919" }
+};
+var stroop = {
+  active: false,
+  inkColor: null,
+  wordColor: null,
+  timer: null,
+  deadline: 0,
+  reactionStart: 0,
+  correct: 0,
+  total: 0,
+  times: [],
+  t3sLeft: 0
+};
+
+function stroopPick() {
+  var keys = Object.keys(STROOP_COLORS);
+  var ink = keys[Math.floor(Math.random() * keys.length)];
+  var word;
+  // слово-название цвета должно отличаться от цвета чернил (в 70% случаев)
+  if (Math.random() < 0.85) {
+    do { word = keys[Math.floor(Math.random() * keys.length)]; }
+    while (word === ink);
+  } else {
+    word = ink;
+  }
+  return { ink: ink, word: word };
+}
+
+function stroopStart() {
+  stroop.correct = 0;
+  stroop.total = 0;
+  stroop.times = [];
+  document.getElementById("s-correct").textContent = "0";
+  document.getElementById("s-total").textContent = "0";
+  document.getElementById("s-avg").textContent = "—";
+  document.getElementById("s-start").textContent = "Новый раунд";
+  stroopNext();
+}
+
+function stroopNext() {
+  var pair = stroopPick();
+  stroop.inkColor = pair.ink;
+  stroop.wordColor = pair.word;
+
+  var wordEl = document.getElementById("s-word");
+  wordEl.textContent = STROOP_COLORS[pair.word].name.toUpperCase();
+  wordEl.style.color = STROOP_COLORS[pair.ink].hex;
+
+  document.getElementById("s-question").textContent =
+    "Каким цветом написано слово? Нажмите кнопку нужного цвета.";
+  document.getElementById("s-feedback").textContent = "";
+  document.getElementById("s-feedback").className = "stroop-feedback";
+
+  stroop.enableButtons(true);
+  stroop.active = true;
+  stroop.reactionStart = performance.now();
+
+  // 3-секундный таймер
+  clearInterval(stroop.timer);
+  var deadline = performance.now() + 3000;
+  var timerEl = document.getElementById("s-timer");
+
+  function tick() {
+    var left = deadline - performance.now();
+    if (left <= 0) {
+      clearInterval(stroop.timer);
+      timerEl.textContent = "";
+      if (stroop.active) stroopTimeout();
+      return;
+    }
+    timerEl.innerHTML = "Осталось: <b>" + (left / 1000).toFixed(1) + " с</b>";
+  }
+  tick();
+  stroop.timer = setInterval(tick, 100);
+}
+
+function stroopAnswer(color) {
+  if (!stroop.active) return;
+  stroop.active = false;
+  clearInterval(stroop.timer);
+  document.getElementById("s-timer").textContent = "";
+
+  var elapsed = performance.now() - stroop.reactionStart;
+  stroop.total++;
+  document.getElementById("s-total").textContent = stroop.total;
+
+  var fb = document.getElementById("s-feedback");
+  if (color === stroop.inkColor) {
+    stroop.correct++;
+    stroop.times.push(elapsed);
+    document.getElementById("s-correct").textContent = stroop.correct;
+    fb.textContent = "✅ Верно! " + (elapsed / 1000).toFixed(2) + " с";
+    fb.className = "stroop-feedback ok";
+  } else {
+    fb.textContent = "❌ Неверно. Нужен был «" + STROOP_COLORS[stroop.inkColor].name + "».";
+    fb.className = "stroop-feedback bad";
+  }
+
+  stroop.updateAvg();
+  stroop.disableButtons();
+
+  setTimeout(function(){
+    if (stroop.total < 1000) stroopNext();
+  }, 750);
+}
+
+function stroopTimeout() {
+  stroop.active = false;
+  stroop.disableButtons();
+  stroop.total++;
+  document.getElementById("s-total").textContent = stroop.total;
+
+  var fb = document.getElementById("s-feedback");
+  fb.textContent = "⏱ Время вышло! Нужен был «" + STROOP_COLORS[stroop.inkColor].name + "».";
+  fb.className = "stroop-feedback bad";
+
+  stroop.updateAvg();
+
+  setTimeout(function(){ stroopNext(); }, 900);
+}
+
+function stroopUpdateAvg() {} // переопределяется ниже
+
+stroop.updateAvg = function () {
+  var avgEl = document.getElementById("s-avg");
+  if (!stroop.times.length) { avgEl.textContent = "—"; return; }
+  var sum = stroop.times.reduce(function(a, b){ return a + b; }, 0);
+  avgEl.textContent = (sum / stroop.times.length / 1000).toFixed(2) + " с";
+};
+
+stroop.enableButtons = function(on) {
+  document.querySelectorAll(".color-btn").forEach(function(b){ b.disabled = !on; });
+};
+stroop.disableButtons = function() { stroop.enableButtons(false); };
+
+function stroopReset() {
+  clearInterval(stroop.timer);
+  stroop.active = false;
+  stroop.correct = 0;
+  stroop.total = 0;
+  stroop.times = [];
+  stroop.enableButtons(false);
+  document.getElementById("s-word").textContent = "—";
+  document.getElementById("s-word").style.color = "var(--text)";
+  document.getElementById("s-question").textContent = "Нажмите «Старт», чтобы начать";
+  document.getElementById("s-timer").textContent = "";
+  document.getElementById("s-feedback").textContent = "";
+  document.getElementById("s-feedback").className = "stroop-feedback";
+  document.getElementById("s-correct").textContent = "0";
+  document.getElementById("s-total").textContent = "0";
+  document.getElementById("s-avg").textContent = "—";
+  document.getElementById("s-start").textContent = "Старт";
+}
+
+/* ================== ИНИЦИАЛИЗАЦИЯ ================== */
+guessNew();
+stroopReset();
+</script>
+</body>
+</html>

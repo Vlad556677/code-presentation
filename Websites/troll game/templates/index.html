@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Level Devil 2.0 — Python & JS</title>
+    <style>
+        body {
+            background-color: #1f1712;
+            color: #f5deb3;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+        .header {
+            width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .status-badge {
+            background: #d32f2f;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            display: none;
+        }
+        canvas {
+            background-color: #d8a675;
+            border: 6px solid #4a2e1b;
+            border-radius: 6px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+        .controls {
+            width: 800px;
+            margin-top: 12px;
+            color: #c9a882;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        button {
+            background: #4a2e1b;
+            color: #f5deb3;
+            border: 2px solid #8c5835;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background: #694127; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div id="levelTitle">Загрузка...</div>
+        <div id="statusBadge" class="status-badge">⚠️ ЭФФЕКТ АКТИВЕН</div>
+        <div style="color: #ff6b6b;">💀 Смертей: <span id="deathCount">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+    <div class="controls">
+        <span><b>A / D</b> — бег | <b>W / Пробел</b> — прыжок | <b>R</b> — рестарт</span>
+        <div>
+            <span>Уровни: </span>
+            <button onclick="selectLevel(1)">1</button>
+            <button onclick="selectLevel(2)">2</button>
+            <button onclick="selectLevel(3)">3</button>
+            <button onclick="selectLevel(4)">4</button>
+            <button onclick="selectLevel(5)">5</button>
+            <button onclick="restartAll()" style="margin-left: 8px; border-color: #ff6b6b;">Сброс</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let currentLevelNum = 1;
+        let levelData = null;
+        let blocks = [];
+        let door = {};
+        let particles = [];
+        let gameWon = false;
+        let sawAngle = 0;
+
+        let player = {
+            x: 50, y: 300, w: 24, h: 32,
+            vx: 0, vy: 0,
+            speed: 4.5,
+            jumpPower: 11.0,
+            grounded: false,
+            dead: false,
+            inverted: false,
+            gravityDir: 1
+        };
+
+        const GRAVITY = 0.55;
+        let keys = {};
+
+        window.addEventListener('keydown', function(e) {
+            keys[e.code] = true;
+            if (e.code === 'KeyR') loadLevel(currentLevelNum);
+            if (gameWon && e.code === 'Space') restartAll();
+        });
+        window.addEventListener('keyup', function(e) {
+            keys[e.code] = false;
+        });
+
+        function selectLevel(num) {
+            currentLevelNum = num;
+            loadLevel(num);
+        }
+
+        async function loadLevel(num) {
+            try {
+                const res = await fetch('/api/level/' + num);
+                if (!res.ok) {
+                    document.getElementById('levelTitle').textContent = 'Ошибка сервера! Перезапустите app.py';
+                    return;
+                }
+                const data = await res.json();
+
+                document.getElementById('deathCount').textContent = data.deaths;
+                const badge = document.getElementById('statusBadge');
+                badge.style.display = 'none';
+
+                if (data.win) {
+                    gameWon = true;
+                    document.getElementById('levelTitle').textContent = '🏆 ПОБЕДА В LEVEL DEVIL 2.0!';
+                    return;
+                }
+
+                gameWon = false;
+                levelData = data.level;
+                document.getElementById('levelTitle').textContent = levelData.title;
+
+                blocks = levelData.blocks.map(function(b) {
+                    return Object.assign({}, b, { triggered: false, curVx: 0, curVy: 0 });
+                });
+                door = Object.assign({}, levelData.door);
+
+                player.x = levelData.spawn.x;
+                player.y = levelData.spawn.y;
+                player.vx = 0;
+                player.vy = 0;
+                player.grounded = false;
+                player.dead = false;
+                player.inverted = false;
+                player.gravityDir = 1;
+                particles = [];
+            } catch (err) {
+                document.getElementById('levelTitle').textContent = 'Нет связи с Python-сервером!';
+            }
+        }
+
+        async function restartAll() {
+            await fetch('/api/reset', { method: 'POST' });
+            currentLevelNum = 1;
+            loadLevel(1);
+        }
+
+        function killPlayer() {
+            if (player.dead) return;
+            player.dead = true;
+
+            for (let i = 0; i < 28; i++) {
+                particles.push({
+                    x: player.x + player.w / 2,
+                    y: player.y + player.h / 2,
+                    vx: (Math.random() - 0.5) * 11,
+                    vy: (Math.random() - 0.5) * 11,
+                    size: Math.random() * 6 + 3,
+                    alpha: 1
+                });
+            }
+
+            fetch('/api/death', { method: 'POST' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) { document.getElementById('deathCount').textContent = d.deaths; });
+
+            setTimeout(function() { loadLevel(currentLevelNum); }, 500);
+        }
+
+        function rectIntersect(r1, r2) {
+            return r1.x < r2.x + r2.w &&
+                   r1.x + r1.w > r2.x &&
+                   r1.y < r2.y + r2.h &&
+                   r1.y + r1.h > r2.y;
+        }
+
+        function update() {
+            sawAngle += 0.25;
+
+            particles.forEach(function(p) {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.3;
+                p.alpha -= 0.03;
+            });
+            particles = particles.filter(function(p) { return p.alpha > 0; });
+
+            if (!levelData || player.dead || gameWon) return;
+
+            const badge = document.getElementById('statusBadge');
+
+            if (levelData.invert_x && !player.inverted && player.x >= levelData.invert_x) {
+                player.inverted = true;
+                badge.textContent = '🔄 УПРАВЛЕНИЕ ИНВЕРТИРОВАНО!';
+                badge.style.display = 'block';
+            }
+
+            if (levelData.gravity_flip_x && player.gravityDir === 1 && player.x >= levelData.gravity_flip_x) {
+                player.gravityDir = -1;
+                player.grounded = false;
+                badge.textContent = '🙃 ГРАВИТАЦИЯ ПЕРЕВЕРНУТА!';
+                badge.style.display = 'block';
+            }
+
+            let moveLeft = keys['KeyA'] || keys['ArrowLeft'];
+            let moveRight = keys['KeyD'] || keys['ArrowRight'];
+            if (player.inverted) {
+                let temp = moveLeft;
+                moveLeft = moveRight;
+                moveRight = temp;
+            }
+
+            if (moveLeft) player.vx = -player.speed;
+            else if (moveRight) player.vx = player.speed;
+            else player.vx = 0;
+
+            if ((keys['KeyW'] || keys['ArrowUp'] || keys['Space']) && player.grounded) {
+                player.vy = -player.jumpPower * player.gravityDir;
+                player.grounded = false;
+            }
+
+            blocks.forEach(function(b) {
+                if (b.type === 'saw') {
+                    if (!b.triggered && player.x >= b.trigger_x) {
+                        b.triggered = true;
+                        b.curVx = b.vx;
+                    }
+                    if (b.triggered) {
+                        b.x += b.curVx;
+                    }
+                }
+
+                if (b.type === 'fall') {
+                    if (!b.triggered && player.x + player.w >= b.trigger_x) b.triggered = true;
+                    if (b.triggered) {
+                        b.curVy += 0.7;
+                        b.y += b.curVy;
+                    }
+                }
+
+                if (b.type === 'popup_wall') {
+                    if (!b.triggered && player.x + player.w >= b.trigger_x) b.triggered = true;
+                    if (b.triggered && b.y > b.target_y) b.y -= 10;
+                }
+            });
+
+            player.x += player.vx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+
+            blocks.forEach(function(b) {
+                if ((b.type === 'solid' || b.type === 'fall' || b.type === 'popup_wall') && rectIntersect(player, b)) {
+                    if (player.vx > 0) player.x = b.x - player.w;
+                    if (player.vx < 0) player.x = b.x + b.w;
+                }
+            });
+
+            // 5. Движение по Y (учитывает направление гравитации!)
+            player.vy += GRAVITY * player.gravityDir;
+            player.y += player.vy;
+            player.grounded = false;
+
+            blocks.forEach(function(b) {
+                if ((b.type === 'solid' || b.type === 'fall' || b.type === 'popup_wall') && rectIntersect(player, b)) {
+                    if (player.gravityDir === 1) {
+                        if (player.vy > 0) {
+                            player.y = b.y - player.h;
+                            player.vy = 0;
+                            player.grounded = true;
+                        } else if (player.vy < 0) {
+                            player.y = b.y + b.h;
+                            player.vy = 0;
+                        }
+                    } else {
+                        if (player.vy < 0) {
+                            player.y = b.y + b.h;
+                            player.vy = 0;
+                            player.grounded = true;
+                        } else if (player.vy > 0) {
+                            player.y = b.y - player.h;
+                            player.vy = 0;
+                        }
+                    }
+                }
+            });
+
+            blocks.forEach(function(b) {
+                if ((b.type === 'spike' || b.type === 'ceiling_spike' || b.type === 'fake_door') && rectIntersect(player, b)) {
+                    killPlayer();
+                }
+                if (b.type === 'saw') {
+                    const dist = Math.hypot((player.x + player.w / 2) - b.x, (player.y + player.h / 2) - b.y);
+                    if (dist < (b.w / 2) + 10) killPlayer();
+                }
+            });
+
+            if (player.y > canvas.height || player.y + player.h < 0) {
+                killPlayer();
+            }
+
+            if (rectIntersect(player, door)) {
+                currentLevelNum++;
+                loadLevel(currentLevelNum);
+            }
+        }
+
+        function drawDoor(d) {
+            ctx.fillStyle = '#4a2e1b';
+            ctx.fillRect(d.x, d.y, d.w, d.h);
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.arc(d.x + d.w - 8, d.y + d.h / 2, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawSpikes(b, upsideDown) {
+            ctx.fillStyle = '#4a2e1b';
+            const spikeWidth = 14;
+            const count = Math.floor(b.w / spikeWidth);
+            for (let i = 0; i < count; i++) {
+                const sx = b.x + i * spikeWidth;
+                ctx.beginPath();
+                if (!upsideDown) {
+                    ctx.moveTo(sx, b.y + b.h);
+                    ctx.lineTo(sx + spikeWidth / 2, b.y);
+                    ctx.lineTo(sx + spikeWidth, b.y + b.h);
+                } else {
+                    ctx.moveTo(sx, b.y);
+                    ctx.lineTo(sx + spikeWidth / 2, b.y + b.h);
+                    ctx.lineTo(sx + spikeWidth, b.y);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawSaw(b) {
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.rotate(sawAngle);
+            ctx.fillStyle = '#3e2723';
+            const teeth = 10;
+            const rOuter = b.w / 2;
+            const rInner = rOuter - 7;
+            ctx.beginPath();
+            for (let i = 0; i < teeth * 2; i++) {
+                const r = i % 2 === 0 ? rOuter : rInner;
+                const a = (i * Math.PI) / teeth;
+                ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#d8a675';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (gameWon) {
+                ctx.fillStyle = '#4a2e1b';
+                ctx.font = 'bold 38px Segoe UI';
+                ctx.textAlign = 'center';
+                ctx.fillText('ВЫ ПРОШЛИ LEVEL DEVIL 2.0!', canvas.width / 2, 180);
+                ctx.font = '22px Segoe UI';
+                const deaths = document.getElementById('deathCount').textContent;
+                ctx.fillText('Итоговый счёт смертей: ' + deaths, canvas.width / 2, 230);
+                ctx.font = '18px Segoe UI';
+                ctx.fillText('Нажмите Пробел, чтобы начать заново', canvas.width / 2, 280);
+                return;
+            }
+
+            if (!levelData) return;
+
+            drawDoor(door);
+            blocks.forEach(function(b) {
+                if (b.type === 'fake_door') drawDoor(b);
+            });
+
+            blocks.forEach(function(b) {
+                if (b.type === 'solid' || b.type === 'fall' || b.type === 'popup_wall') {
+                    ctx.fillStyle = '#4a2e1b';
+                    ctx.fillRect(b.x, b.y, b.w, b.h);
+                } else if (b.type === 'spike') {
+                    drawSpikes(b, false);
+                } else if (b.type === 'ceiling_spike') {
+                    drawSpikes(b, true);
+                } else if (b.type === 'saw') {
+                    drawSaw(b);
+                }
+            });
+
+            if (!player.dead) {
+                ctx.fillStyle = '#1d1612';
+                ctx.fillRect(player.x, player.y, player.w, player.h);
+                ctx.fillStyle = '#fff';
+                const eyeOffset = player.vx < 0 ? 4 : 12;
+                const eyeY = player.gravityDir === 1 ? player.y + 7 : player.y + player.h - 11;
+                ctx.fillRect(player.x + eyeOffset, eyeY, 4, 4);
+                ctx.fillRect(player.x + eyeOffset + 6, eyeY, 4, 4);
+            }
+
+            particles.forEach(function(p) {
+                ctx.fillStyle = 'rgba(29, 22, 18, ' + p.alpha + ')';
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            });
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        loadLevel(1);
+        loop();
+    </script>
+</body>
+</html>

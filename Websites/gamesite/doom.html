@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>DOOM JS — Offline Raycaster</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;
+    font-family:'Courier New',monospace;user-select:none}
+  #game{display:block;width:100%;height:100%;cursor:crosshair;image-rendering:pixelated}
+  #hud{position:fixed;bottom:12px;left:12px;color:#f00;font-size:22px;font-weight:bold;
+    text-shadow:2px 2px 0 #000,0 0 12px #f00;letter-spacing:2px;z-index:10;pointer-events:none}
+  #hud span{color:#ff0}
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.88);color:#f00;font-size:42px;text-align:center;z-index:100;
+    cursor:pointer;text-shadow:3px 3px 0 #500,0 0 40px #f00;padding:20px}
+  #overlay.hidden{display:none}
+  #overlay small{font-size:18px;color:#ccc;text-shadow:none;line-height:1.8;display:block}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">HP <span id="hp">100</span> | AMMO <span id="ammo">50</span> | SCORE <span id="score">0</span></div>
+<div id="overlay"><div>🔥 DOOM JS 🔥<br><br>
+  <small>WASD — движение &nbsp;|&nbsp; Мышь / ← → — обзор<br>
+  ЛКМ — выстрел &nbsp;|&nbsp; Shift — бег</small><br><br>
+  <small style="color:#f80">Нажмите, чтобы начать</small>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+
+// ============ CANVAS & BUFFER ============
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0;
+let RW = 0, RH = 270;
+let buf, bctx, imgData, zBuffer;
+
+function setupBuffer() {
+  const aspect = window.innerWidth / window.innerHeight;
+  RW = Math.min(560, Math.floor(RH * aspect));
+  if (!buf) buf = document.createElement('canvas');
+  buf.width = RW; buf.height = RH;
+  bctx = buf.getContext('2d');
+  imgData = bctx.createImageData(RW, RH);
+  zBuffer = new Float32Array(RW);
+}
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  setupBuffer();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ============ TEXTURES ============
+const TEX = 64;
+const textures = [];
+function makeTexture(draw) {
+  const c = document.createElement('canvas');
+  c.width = c.height = TEX;
+  const cx = c.getContext('2d');
+  draw(cx);
+  return cx.getImageData(0, 0, TEX, TEX).data;
+}
+
+// 1 — красный кирпич
+textures.push(makeTexture(cx => {
+  cx.fillStyle = '#5a0505'; cx.fillRect(0, 0, TEX, TEX);
+  for (let y = 0; y < TEX; y += 16) {
+    const off = (y / 16) % 2 ? 16 : 0;
+    for (let x = -16; x < TEX; x += 32) {
+      cx.fillStyle = '#8b1a1a';
+      cx.fillRect(x + off, y + 1, 30, 14);
+      cx.fillStyle = '#b03030';
+      cx.fillRect(x + off, y + 1, 30, 2);
+      cx.strokeStyle = '#2a0202';
+      cx.strokeRect(x + off + .5, y + .5, 30, 15);
+    }
+  }
+}));
+
+// 2 — каменная кладка
+textures.push(makeTexture(cx => {
+  cx.fillStyle = '#555'; cx.fillRect(0, 0, TEX, TEX);
+  for (let i = 0; i < 400; i++) {
+    const v = 70 + Math.random() * 80 | 0;
+    cx.fillStyle = `rgba(${v},${v},${v},.35)`;
+    cx.fillRect(Math.random() * TEX | 0, Math.random() * TEX | 0, 2, 2);
+  }
+  cx.strokeStyle = '#222';
+  for (let y = 0; y < TEX; y += 20) {
+    cx.beginPath(); cx.moveTo(0, y); cx.lineTo(TEX, y); cx.stroke();
+  }
+}));
+
+// 3 — металл с заклёпками
+textures.push(makeTexture(cx => {
+  const g = cx.createLinearGradient(0, 0, TEX, 0);
+  g.addColorStop(0, '#2a3040'); g.addColorStop(.5, '#5a6580'); g.addColorStop(1, '#2a3040');
+  cx.fillStyle = g; cx.fillRect(0, 0, TEX, TEX);
+  cx.fillStyle = '#1a2030';
+  cx.fillRect(0, 28, TEX, 4); cx.fillRect(30, 0, 4, TEX);
+  cx.fillStyle = '#bcd';
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    cx.beginPath(); cx.arc(8 + i * 16, 8 + j * 16, 2.2, 0, Math.PI * 2); cx.fill();
+  }
+}));
+
+// ============ MAP ============
+const map = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,2,2,2,0,0,3,3,3,0,0,0,0,0,0,0,0,0,0,2,2,0,1],
+  [1,0,2,0,2,0,0,3,0,3,0,0,0,0,0,0,0,0,0,0,2,0,0,1],
+  [1,0,2,0,2,0,0,3,0,3,0,0,0,1,1,1,0,0,0,0,2,2,0,1],
+  [1,0,2,2,2,0,0,3,3,3,0,0,0,1,0,1,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,1,1,1,1,1,0,0,0,1,1,1,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1,1,1,1,1,1,0,1],
+  [1,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,1,0,0,0,0,1,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,1],
+  [1,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,1],
+  [1,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1],
+  [1,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,2,0,0,3,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,2,0,0,3,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,2,0,0,3,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,2,0,0,3,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,2,0,0,3,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+const MAP_H = map.length;
+const MAP_W = map[0].length;
+function getCell(x, y) {
+  const mx = x | 0, my = y | 0;
+  if (mx < 0 || my < 0 || mx >= MAP_W || my >= MAP_H) return 1;
+  return map[my][mx];
+}
+
+// ============ PLAYER ============
+const player = {
+  x: 8.5, y: 12.5, a: 0,
+  hp: 100, ammo: 50, score: 0,
+  speed: 3.2, runSpeed: 5.2,
+};
+const FOV = Math.PI / 3;
+
+// ============ ENEMIES ============
+class Enemy {
+  constructor(x, y) {
+    this.x = x; this.y = y;
+    this.hp = 30; this.maxHp = 30;
+    this.dead = false;
+    this.cooldown = 2.0;
+    this.hitFlash = 0;
+  }
+}
+const enemies = [
+  new Enemy(11.5, 2.5),
+  new Enemy(18.5, 5.5),
+  new Enemy(7.5, 8.5),
+  new Enemy(12.5, 13.5),
+  new Enemy(19.5, 17.5),
+  new Enemy(12.5, 8.5),
+];
+
+// ============ INPUT ============
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+let mouseDown = false;
+canvas.addEventListener('mousedown', e => { if (e.button === 0) mouseDown = true; });
+window.addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
+
+let mouseLocked = false;
+document.addEventListener('pointerlockchange', () => {
+  mouseLocked = document.pointerLockElement === canvas;
+});
+document.addEventListener('mousemove', e => {
+  if (mouseLocked) player.a += e.movementX * 0.0022;
+});
+
+// ============ AUDIO ============
+let actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+}
+function beep(freq, freqEnd, dur, type = 'square', vol = 0.15) {
+  if (!actx) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(freqEnd, 1), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t + dur);
+}
+function sfxShot() { beep(900, 90, 0.11, 'square', 0.12); }
+function sfxHit()  { beep(220, 60, 0.18, 'sawtooth', 0.15); }
+function sfxHurt() { beep(160, 60, 0.16, 'square', 0.18); }
+function sfxDie()  { beep(300, 40, 0.35, 'sawtooth', 0.2); }
+
+// ============ SHOOT ============
+let shootCD = 0, muzzleFlash = 0, damageFlash = 0;
+
+function wallBetween(x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const steps = Math.ceil(Math.hypot(dx, dy) * 20);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (getCell(x1 + dx * t, y1 + dy * t) > 0) return true;
+  }
+  return false;
+}
+
+function shoot() {
+  if (shootCD > 0 || player.ammo <= 0) return;
+  shootCD = 0.18; player.ammo--; muzzleFlash = 0.1;
+  sfxShot();
+  const dirX = Math.cos(player.a), dirY = Math.sin(player.a);
+  let bestDist = Infinity, hitEnemy = null;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const dx = e.x - player.x, dy = e.y - player.y;
+    const proj = dx * dirX + dy * dirY;
+    if (proj <= 0) continue;
+    const perp = Math.abs(dx * dirY - dy * dirX);
+    if (perp < 0.45 && proj < bestDist && !wallBetween(player.x, player.y, e.x, e.y)) {
+      bestDist = proj; hitEnemy = e;
+    }
+  }
+  if (hitEnemy) {
+    hitEnemy.hp -= 20 + Math.random() * 15;
+    hitEnemy.hitFlash = 0.12;
+    if (hitEnemy.hp <= 0) {
+      hitEnemy.dead = true;
+      player.score += 100;
+      sfxDie();
+    } else {
+      sfxHit();
+    }
+  }
+}
+
+// ============ UPDATE ============
+function canStand(x, y) {
+  const r = 0.22;
+  return getCell(x - r, y - r) === 0 && getCell(x + r, y - r) === 0 &&
+         getCell(x - r, y + r) === 0 && getCell(x + r, y + r) === 0;
+}
+
+function update(dt) {
+  // --- Movement ---
+  const spd = (keys['shift'] ? player.runSpeed : player.speed) * dt;
+  const dirX = Math.cos(player.a), dirY = Math.sin(player.a);
+  const perpX = -dirY, perpY = dirX;
+  let dx = 0, dy = 0;
+  if (keys['w']) { dx += dirX; dy += dirY; }
+  if (keys['s']) { dx -= dirX; dy -= dirY; }
+  if (keys['a']) { dx -= perpX; dy -= perpY; }
+  if (keys['d']) { dx += perpX; dy += perpY; }
+  if (keys['arrowleft']) player.a -= 2.4 * dt;
+  if (keys['arrowright']) player.a += 2.4 * dt;
+
+  const len = Math.hypot(dx, dy);
+  if (len > 0) {
+    const nx = player.x + (dx / len) * spd;
+    const ny = player.y + (dy / len) * spd;
+    if (canStand(nx, player.y)) player.x = nx;
+    if (canStand(player.x, ny)) player.y = ny;
+  }
+
+  // --- Shooting ---
+  if (mouseDown) shoot();
+  if (shootCD > 0) shootCD -= dt;
+  if (muzzleFlash > 0) muzzleFlash -= dt;
+  if (damageFlash > 0) damageFlash -= dt;
+
+  // --- Enemies ---
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (e.hitFlash > 0) e.hitFlash -= dt;
+    const dx = player.x - e.x, dy = player.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 7 && !wallBetween(e.x, e.y, player.x, player.y)) {
+      // Chase
+      if (dist > 1.6) {
+        const ux = dx / dist, uy = dy / dist;
+        const step = 1.1 * dt;
+        if (getCell(e.x + ux * step, e.y) === 0) e.x += ux * step;
+        if (getCell(e.x, e.y + uy * step) === 0) e.y += uy * step;
+      }
+      // Attack
+      e.cooldown -= dt;
+      if (e.cooldown <= 0) {
+        e.cooldown = 1.1;
+        player.hp -= 8 + Math.random() * 6;
+        damageFlash = 0.3;
+        sfxHurt();
+        if (player.hp <= 0) { player.hp = 0; gameOver(); }
+      }
+    }
+  }
+
+  // --- HUD ---
+  hpEl.textContent = Math.max(0, Math.round(player.hp));
+  ammoEl.textContent = player.ammo;
+  scoreEl.textContent = player.score;
+}
+
+// ============ RENDER ============
+function render() {
+  const data = imgData.data;
+  const dirX = Math.cos(player.a), dirY = Math.sin(player.a);
+  const tanFov = Math.tan(FOV / 2);
+  const planeX = -dirY * tanFov, planeY = dirX * tanFov;
+
+  // --- Ceiling ---
+  const rdx0 = dirX - planeX, rdy0 = dirY - planeY;
+  const rdx1 = dirX + planeX, rdy1 = dirY + planeY;
+  const halfH = RH / 2;
+  for (let y = 0; y < halfH; y++) {
+    const p = halfH - y;
+    if (p < 1) continue;
+    const rowDist = (0.5 * RH) / p;
+    const stepX = rowDist * (rdx1 - rdx0) / RW;
+    const stepY = rowDist * (rdy1 - rdy0) / RW;
+    let fx = player.x + rowDist * rdx0;
+    let fy = player.y + rowDist * rdy0;
+    const shade = Math.max(0.12, 1 - rowDist / 14);
+    for (let x = 0; x < RW; x++) {
+      const cx = fx | 0, cy = fy | 0;
+      fx += stepX; fy += stepY;
+      const dark = (cx + cy) & 1;
+      let r, g, b;
+      if (dark) { r = 28 * shade; g = 24 * shade; b = 42 * shade; }
+      else      { r = 44 * shade; g = 38 * shade; b = 58 * shade; }
+      const i = (y * RW + x) << 2;
+      data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
+    }
+  }
+
+  // --- Floor ---
+  for (let y = halfH; y < RH; y++) {
+    const p = y - halfH;
+    if (p < 1) continue;
+    const rowDist = (0.5 * RH) / p;
+    const stepX = rowDist * (rdx1 - rdx0) / RW;
+    const stepY = rowDist * (rdy1 - rdy0) / RW;
+    let fx = player.x + rowDist * rdx0;
+    let fy = player.y + rowDist * rdy0;
+    const shade = Math.max(0.12, 1 - rowDist / 14);
+    for (let x = 0; x < RW; x++) {
+      const cx = fx | 0, cy = fy | 0;
+      fx += stepX; fy += stepY;
+      const dark = (cx + cy) & 1;
+      let r, g, b;
+      if (dark) { r = 62 * shade; g = 42 * shade; b = 30 * shade; }
+      else      { r = 82 * shade; g = 58 * shade; b = 42 * shade; }
+      const i = (y * RW + x) << 2;
+      data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
+    }
+  }
+
+  // --- Walls (DDA) ---
+  for (let x = 0; x < RW; x++) {
+    const camX = (2 * x / RW) - 1;
+    const rdx = dirX + planeX * camX;
+    const rdy = dirY + planeY * camX;
+    let mx = player.x | 0, my = player.y | 0;
+    
+    // Защита от деления на ноль (Infinity)
+    const ddx = rdx === 0 ? 1e30 : Math.abs(1 / rdx);
+    const ddy = rdy === 0 ? 1e30 : Math.abs(1 / rdy);
+    
+    let stepX, stepY, sdx, sdy;
+    if (rdx < 0) { stepX = -1; sdx = (player.x - mx) * ddx; }
+    else { stepX = 1; sdx = (mx + 1 - player.x) * ddx; }
+    if (rdy < 0) { stepY = -1; sdy = (player.y - my) * ddy; }
+    else { stepY = 1; sdy = (my + 1 - player.y) * ddy; }
+    
+    let side = 0, tile = 1, hit = false;
+    for (let iter = 0; iter < 96; iter++) {
+      if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; }
+      else { sdy += ddy; my += stepY; side = 1; }
+      if (mx < 0 || my < 0 || mx >= MAP_W || my >= MAP_H) { hit = true; tile = 1; break; }
+      tile = map[my][mx];
+      if (tile > 0) { hit = true; break; }
+    }
+    
+    // Жесткая защита от NaN и нулевой дистанции
+    let perp = (side === 0) ? (sdx - ddx) : (sdy - ddy);
+    if (!isFinite(perp) || perp < 0.01) perp = 0.01;
+    
+    zBuffer[x] = perp;
+
+    const lineH = Math.floor(RH / perp);
+    let dStart = -lineH / 2 + RH / 2;
+    let dEnd = lineH / 2 + RH / 2;
+    const realStart = dStart;
+    if (dStart < 0) dStart = 0;
+    if (dEnd > RH) dEnd = RH;
+
+    let wallX = (side === 0) ? player.y + perp * rdy : player.x + perp * rdx;
+    wallX -= Math.floor(wallX);
+    let texX = Math.floor(wallX * TEX);
+    
+    // Защита координат текстуры
+    if (texX < 0) texX = 0;
+    if (texX >= TEX) texX = TEX - 1;
+
+    if (side === 0 && rdx > 0) texX = TEX - texX - 1;
+    if (side === 1 && rdy < 0) texX = TEX - texX - 1;
+
+    const tex = textures[(tile - 1) % textures.length];
+    const sideShade = side === 1 ? 0.68 : 1.0;
+    const distShade = Math.max(0.35, 1 - perp / 18);
+    const shade = sideShade * distShade;
+
+    const step = TEX / lineH;
+    let texPos = (dStart - realStart) * step;
+
+    for (let y = dStart; y < dEnd; y++) {
+      // Округление вниз + побитовая маска для точного попадания в пределы 0-63
+      const texY = Math.floor(texPos) & (TEX - 1);
+      texPos += step;
+      const ti = (texY * TEX + texX) << 2;
+      const i = (y * RW + x) << 2;
+      data[i]     = tex[ti]     * shade;
+      data[i + 1] = tex[ti + 1] * shade;
+      data[i + 2] = tex[ti + 2] * shade;
+      data[i + 3] = 255;
+    }
+  }
+
+  // --- Sprites (enemies) ---
+  const sprites = enemies.filter(e => !e.dead)
+    .map(e => ({ e, d: (e.x - player.x) ** 2 + (e.y - player.y) ** 2 }))
+    .sort((a, b) => b.d - a.d);
+
+  const invDet = 1 / (planeX * dirY - dirX * planeY);
+  for (const sp of sprites) {
+    const e = sp.e;
+    const sx = e.x - player.x, sy = e.y - player.y;
+    const tX = invDet * (dirY * sx - dirX * sy);
+    const tY = invDet * (-planeY * sx + planeX * sy);
+    if (tY <= 0.15) continue;
+
+    const screenX = ((RW / 2) * (1 + tX / tY)) | 0;
+    const fullH = Math.abs(RH / tY);
+    const sprH = fullH * 0.85;
+    const sprW = sprH * 0.7;
+    const groundY = fullH / 2 + RH / 2;
+    const realStartY = groundY - sprH;
+    const x0 = Math.max(0, (screenX - sprW / 2) | 0);
+    const x1 = Math.min(RW, (screenX + sprW / 2) | 0);
+    const y0 = Math.max(0, realStartY | 0);
+    const y1 = Math.min(RH, groundY | 0);
+    const sprStartX = screenX - sprW / 2;
+    const shade = Math.max(0.35, 1 - Math.sqrt(sp.d) / 18);
+    const flash = e.hitFlash > 0;
+
+    for (let x = x0; x < x1; x++) {
+      if (tY >= zBuffer[x]) continue;
+      const tx = (x - sprStartX) / sprW;
+      for (let y = y0; y < y1; y++) {
+        const ty = (y - realStartY) / sprH;
+        const c = demonPixel(tx, ty);
+        if (!c) continue;
+        let r = c[0], g = c[1], b = c[2];
+        if (flash) { r = Math.min(255, r + 180); g = Math.min(255, g + 180); b = Math.min(255, b + 180); }
+        const i = (y * RW + x) << 2;
+        data[i] = r * shade;
+        data[i + 1] = g * shade;
+        data[i + 2] = b * shade;
+      }
+    }
+  }
+
+  bctx.putImageData(imgData, 0, 0);
+
+  // --- Scale to screen ---
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(buf, 0, 0, W, H);
+
+  // --- Muzzle flash ---
+  if (muzzleFlash > 0) {
+    const s = Math.min(W, H) / 500;
+    const tipY = H - 20 - 120 * s;
+    const alpha = muzzleFlash / 0.1;
+    const grd = ctx.createRadialGradient(W/2, tipY, 0, W/2, tipY, 90 * s);
+    grd.addColorStop(0, `rgba(255,255,220,${alpha})`);
+    grd.addColorStop(0.4, `rgba(255,180,0,${alpha * 0.6})`);
+    grd.addColorStop(1, 'rgba(255,60,0,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // --- Damage flash ---
+  if (damageFlash > 0) {
+    ctx.fillStyle = `rgba(255,0,0,${damageFlash * 0.55})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // --- Crosshair ---
+  ctx.strokeStyle = '#ff2020';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W/2 - 12, H/2); ctx.lineTo(W/2 - 4, H/2);
+  ctx.moveTo(W/2 + 4, H/2); ctx.lineTo(W/2 + 12, H/2);
+  ctx.moveTo(W/2, H/2 - 12); ctx.lineTo(W/2, H/2 - 4);
+  ctx.moveTo(W/2, H/2 + 4); ctx.lineTo(W/2, H/2 + 12);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(W/2, H/2, 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff2020';
+  ctx.fill();
+
+  drawGun();
+}
+
+// ----- Demon sprite (procedural) -----
+function demonPixel(tx, ty) {
+  if (tx < 0 || tx > 1 || ty < 0 || ty > 1) return null;
+  const cx = (tx - 0.5) * 2, cy = (ty - 0.5) * 2;
+
+  // Horns (sticking out at top corners)
+  if (((tx - 0.13) ** 2) / 0.006 + ((ty - 0.05) ** 2) / 0.02 < 1) return [70, 20, 20];
+  if (((tx - 0.87) ** 2) / 0.006 + ((ty - 0.05) ** 2) / 0.02 < 1) return [70, 20, 20];
+
+  // Body silhouette
+  if (cx * cx * 0.85 + cy * cy * 0.72 > 1) return null;
+
+  // Eyes — glowing yellow
+  if (((tx - 0.34) ** 2 + (ty - 0.35) ** 2) < 0.0045) return [255, 240, 0];
+  if (((tx - 0.66) ** 2 + (ty - 0.35) ** 2) < 0.0045) return [255, 240, 0];
+  // Pupils
+  if (((tx - 0.35) ** 2 + (ty - 0.36) ** 2) < 0.0009) return [180, 0, 0];
+  if (((tx - 0.67) ** 2 + (ty - 0.36) ** 2) < 0.0009) return [180, 0, 0];
+
+  // Mouth with teeth
+  if (ty > 0.55 && ty < 0.68 && Math.abs(tx - 0.5) < 0.16) {
+    const tooth = Math.floor((tx - 0.34) / 0.32 * 6);
+    if (tooth % 2 === 0) return [230, 220, 210];
+    return [25, 0, 0];
+  }
+
+  // Body — dark red with subtle texture
+  const n = (((tx * 32) | 0) ^ ((ty * 32) | 0)) & 3;
+  if (n === 0) return [110, 15, 15];
+  return [140, 25, 25];
+}
+
+// ----- Gun sprite -----
+function drawGun() {
+  const gx = W / 2;
+  const gy = H - 15;
+  const s = Math.min(W, H) / 500;
+  const recoil = muzzleFlash > 0 ? 6 * s : 0;
+
+  // Body
+  ctx.fillStyle = '#1c1c1c';
+  ctx.beginPath();
+  ctx.moveTo(gx - 18 * s, gy);
+  ctx.lineTo(gx + 18 * s, gy);
+  ctx.lineTo(gx + 12 * s, gy - 85 * s + recoil);
+  ctx.lineTo(gx - 12 * s, gy - 85 * s + recoil);
+  ctx.closePath();
+  ctx.fill();
+
+  // Barrel
+  ctx.fillStyle = '#2a2a2a';
+  ctx.fillRect(gx - 6 * s, gy - 130 * s + recoil, 12 * s, 50 * s);
+
+  // Barrel highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(gx - 5 * s, gy - 130 * s + recoil, 2 * s, 50 * s);
+
+  // Muzzle
+  ctx.fillStyle = '#0a0a0a';
+  ctx.beginPath();
+  ctx.arc(gx, gy - 130 * s + recoil, 7 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1 * s;
+  ctx.stroke();
+
+  // Body highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillRect(gx - 15 * s, gy - 82 * s + recoil, 4 * s, 78 * s);
+}
+
+// ============ OVERLAY / GAME FLOW ============
+const overlay = document.getElementById('overlay');
+const hpEl = document.getElementById('hp');
+const ammoEl = document.getElementById('ammo');
+const scoreEl = document.getElementById('score');
+
+let paused = true;
+let gameOverFlag = false;
+
+overlay.addEventListener('click', () => {
+  if (gameOverFlag) { location.reload(); return; }
+  paused = false;
+  overlay.classList.add('hidden');
+  ensureAudio();
+  if (canvas.requestPointerLock) canvas.requestPointerLock();
+});
+
+canvas.addEventListener('click', () => {
+  if (!paused && !mouseLocked && canvas.requestPointerLock) canvas.requestPointerLock();
+});
+
+function gameOver() {
+  if (gameOverFlag) return;
+  gameOverFlag = true;
+  paused = true;
+  document.exitPointerLock && document.exitPointerLock();
+  overlay.innerHTML = `<div style="color:#f00">💀 ВЫ ПОГИБЛИ 💀<br><br>
+    <small>Убито демонов — ${player.score / 100}</small><br><br>
+    <small style="color:#f80">Кликните, чтобы попробовать снова</small></div>`;
+  overlay.classList.remove('hidden');
+}
+
+// ============ MAIN LOOP ============
+let last = performance.now();
+function loop(now) {
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.1) dt = 0.1;
+
+  if (!paused) update(dt);
+  render();
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

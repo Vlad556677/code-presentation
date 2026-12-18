@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOOT.RU — Официальный мерч русского геймдева</title>
+    <style>
+        :root {
+            --bg-color: #0b0c10;
+            --card-bg: #15171e;
+            --card-hover: #1c1f29;
+            --accent: #ff4655;
+            --accent-hover: #e03543;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --border: #262934;
+            --success: #10b981;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.5;
+        }
+        /* Шапка */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 5%;
+            background-color: rgba(11, 12, 16, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-decoration: none;
+            color: var(--text-main);
+        }
+        .logo span {
+            color: var(--accent);
+        }
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+        nav a {
+            color: var(--text-main);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 15px;
+            transition: color 0.2s;
+        }
+        nav a:hover {
+            color: var(--accent);
+        }
+        .cart-btn {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        .cart-btn:hover {
+            border-color: var(--accent);
+        }
+        .cart-badge {
+            background-color: var(--accent);
+            color: white;
+            padding: 2px 7px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        /* Главный баннер */
+        .hero {
+            text-align: center;
+            padding: 90px 20px 70px;
+            background: radial-gradient(circle at 50% 0%, #231924 0%, var(--bg-color) 70%);
+            border-bottom: 1px solid var(--border);
+        }
+        .hero-tag {
+            display: inline-block;
+            background-color: rgba(255, 70, 85, 0.15);
+            color: var(--accent);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 70, 85, 0.3);
+        }
+        .hero h1 {
+            font-size: clamp(32px, 5vw, 52px);
+            font-weight: 800;
+            max-width: 850px;
+            margin: 0 auto 20px;
+            line-height: 1.15;
+        }
+        .hero p {
+            color: var(--text-muted);
+            font-size: 18px;
+            max-width: 620px;
+            margin: 0 auto 35px;
+        }
+        .hero-actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        /* Кнопки */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--accent);
+            color: white;
+            padding: 14px 28px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 15px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+        .btn-outline {
+            background-color: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+        .btn-outline:hover {
+            background-color: var(--card-bg);
+            border-color: var(--text-muted);
+        }
+
+        /* Секции */
+        .section {
+            padding: 70px 5%;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 35px;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .section-title {
+            font-size: 30px;
+            font-weight: 800;
+        }
+        .section-subtitle {
+            color: var(--text-muted);
+            margin-top: 5px;
+        }
+
+        /* Фильтры */
+        .filters {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+        .filter-btn {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            background-color: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        /* Сетка товаров */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+        }
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: #3a3f50;
+        }
+        .card-visual {
+            height: 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+        .card-emoji {
+            font-size: 56px;
+            margin-bottom: 10px;
+            filter: drop-shadow(0 8px 16px rgba(0,0,0,0.4));
+        }
+        .card-badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .card-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+        .game-tag {
+            font-size: 12px;
+            color: var(--accent);
+            text-transform: uppercase;
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .card-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            flex-grow: 1;
+        }
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 15px;
+            border-top: 1px solid var(--border);
+        }
+        .card-price {
+            font-size: 20px;
+            font-weight: 800;
+        }
+        .btn-sm {
+            padding: 10px 18px;
+            font-size: 14px;
+        }
+
+        /* Блок преимуществ */
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 60px;
+        }
+        .feature-item {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .feature-icon {
+            font-size: 28px;
+            margin-bottom: 12px;
+        }
+        .feature-item h3 {
+            font-size: 17px;
+            margin-bottom: 8px;
+        }
+        .feature-item p {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        /* B2B блок для студий */
+        .b2b-box {
+            background: linear-gradient(135deg, #191c26 0%, #12141b 100%);
+            border: 1px solid #2e3344;
+            border-radius: 20px;
+            padding: 50px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+        .b2b-content {
+            max-width: 650px;
+        }
+        .b2b-content h2 {
+            font-size: 32px;
+            margin-bottom: 15px;
+        }
+        .b2b-content p {
+            color: var(--text-muted);
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+        .b2b-list {
+            list-style: none;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 10px;
+        }
+        .b2b-list li {
+            font-size: 14px;
+            color: var(--text-main);
+        }
+        .b2b-list li::before {
+            content: "✓ ";
+            color: var(--success);
+            font-weight: bold;
+        }
+
+        /* Модальные окна */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(5px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        .modal {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 24px;
+            cursor: pointer;
+        }
+        .modal-close:hover {
+            color: white;
+        }
+        .modal h3 {
+            font-size: 22px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+        }
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Элементы корзины */
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .cart-item-info h4 {
+            font-size: 15px;
+        }
+        .cart-item-info span {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .cart-remove {
+            background: none;
+            border: none;
+            color: var(--accent);
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .cart-total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            font-weight: 800;
+            margin: 20px 0;
+        }
+
+        /* Уведомление (Toast) */
+        .toast {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--success);
+            color: white;
+            padding: 14px 22px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 2000;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border);
+            margin-top: 60px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="#" class="logo">LOOT<span>.RU</span></a>
+    <nav>
+        <a href="#catalog">Каталог</a>
+        <a href="#about">О проекте</a>
+        <a href="#studios">Студиям</a>
+        <button class="cart-btn" onclick="openModal('cart-modal')">
+            Корзина <span class="cart-badge" id="cart-count">0</span>
+        </button>
+    </nav>
+</header>
+
+<section class="hero">
+    <div class="hero-tag">Официальный мерч русского геймдева</div>
+    <h1>Носи миры, которые создали наши разработчики</h1>
+    <p>Лимитированные коллекции одежды, артбуки, винил и коллекционные фигурки по лицензии от российских инди и ААА-студий.</p>
+    <div class="hero-actions">
+        <a href="#catalog" class="btn">Перейти к дропам</a>
+        <button class="btn btn-outline" onclick="openModal('studio-modal')">Стать партнером (для студий)</button>
+    </div>
+</section>
+
+<section class="section" id="catalog">
+    <div class="section-header">
+        <div>
+            <h2 class="section-title">Актуальные коллекции</h2>
+            <p class="section-subtitle">Часть средств с каждой покупки идет напрямую разработчикам игр</p>
+        </div>
+    </div>
+
+    <div class="filters" id="filter-container">
+        <button class="filter-btn active" onclick="filterProducts('all', this)">Все игры</button>
+        <button class="filter-btn" onclick="filterProducts('Зайчик', this)">Зайчик (Tiny Bunny)</button>
+        <button class="filter-btn" onclick="filterProducts('Чёрная книга', this)">Чёрная книга</button>
+        <button class="filter-btn" onclick="filterProducts('Русы против Ящеров', this)">Русы против Ящеров</button>
+        <button class="filter-btn" onclick="filterProducts('Atomic Heart', this)">Atomic Heart</button>
+        <button class="filter-btn" onclick="filterProducts('Loop Hero', this)">Loop Hero</button>
+    </div>
+
+    <div class="grid" id="products-grid"></div>
+</section>
+
+<section class="section" id="about">
+    <div class="features">
+        <div class="feature-item">
+            <div class="feature-icon">🛡️</div>
+            <h3>100% Официальный лицензионный мерч</h3>
+            <p>Никакого пиратского ширпотреба. Каждый принт и фигурка утверждены авторами оригинальной игры.</p>
+        </div>
+        <div class="feature-item">
+            <div class="feature-icon">🧵</div>
+            <h3>Качество, а не просто логотип</h3>
+            <p>Используем плотный футер 420 г/м², качественную вышивку, шелкографию и коллекционную полиграфию.</p>
+        </div>
+        <div class="feature-item">
+            <div class="feature-icon">🤝</div>
+            <h3>Поддержка инди-сцены</h3>
+            <p>Покупая мерч, вы напрямую финансируете разработку новых обновлений и будущих игр любимых студий.</p>
+        </div>
+    </div>
+
+    <div class="b2b-box" id="studios">
+        <div class="b2b-content">
+            <h2>Вы делаете игры? Мы возьмем на себя ваш мерч</h2>
+            <p>Вам не нужно искать швейные цеха, закупать ткани, арендовать склад и заниматься отправкой посылок фанатам. Мы работаем под ключ.</p>
+            <ul class="b2b-list">
+                <li>Разработка уникального дизайна</li>
+                <li>Производство и контроль качества</li>
+                <li>Свой интернет-магазин и эквайринг</li>
+                <li>Доставка по всей России и СНГ</li>
+                <li>Прозрачные выплаты роялти</li>
+                <li>Ноль финансовых вложений от студии</li>
+            </ul>
+        </div>
+        <div>
+            <button class="btn" onclick="openModal('studio-modal')">Подать заявку от студии</button>
+        </div>
+    </div>
+</section>
+
+<footer>
+    © 2026 LOOT.RU — Платформа официального мерча российских игровых студий. Все права защищены.
+</footer>
+
+<div class="modal-overlay" id="cart-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('cart-modal')">&times;</button>
+        <h3>Ваша корзина</h3>
+        <div id="cart-items-container">
+            <p style="color: var(--text-muted);">Корзина пока пуста</p>
+        </div>
+        <div class="cart-total" id="cart-total-block" style="display: none;">
+            <span>Итого:</span>
+            <span id="cart-total-price">0 ₽</span>
+        </div>
+        <form id="order-form" style="display: none;" onsubmit="submitOrder(event)">
+            <div class="form-group">
+                <label>Ваше имя</label>
+                <input type="text" required placeholder="Иван Иванов">
+            </div>
+            <div class="form-group">
+                <label>Telegram или Email для связи</label>
+                <input type="text" required placeholder="@username или mail@example.ru">
+            </div>
+            <div class="form-group">
+                <label>Город доставки (СДЭК / Почта)</label>
+                <input type="text" required placeholder="Москва">
+            </div>
+            <button type="submit" class="btn" style="width: 100%;">Оформить заказ</button>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="studio-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('studio-modal')">&times;</button>
+        <h3>Заявка на выпуск мерча</h3>
+        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">Расскажите о вашей игре, и мы предложим концепты коллекции в течение 2 дней.</p>
+        <form onsubmit="submitStudio(event)">
+            <div class="form-group">
+                <label>Название студии или команды</label>
+                <input type="text" required placeholder="Например: Saikono">
+            </div>
+            <div class="form-group">
+                <label>Название игры / ссылка в Steam или VK Play</label>
+                <input type="text" required placeholder="https://steampowered.com...">
+            </div>
+            <div class="form-group">
+                <label>Контакт для связи (Telegram / Email)</label>
+                <input type="text" required placeholder="@producer_tg">
+            </div>
+            <div class="form-group">
+                <label>Пожелания (необязательно)</label>
+            <button type="submit" class="btn" style="width: 100%;">Отправить заявку</button>
+        </form>
+    </div>
+</div>
+
+<div class="toast" id="toast">Товар добавлен в корзину</div>
+
+<script>
+    const products = [
+        {
+            id: 1,
+            game: "Зайчик",
+            title: "Оверсайз худи «Лесной Хозяин»",
+            desc: "Плотный черный хлопок 420 г/м², светоотражающий принт маски на спине и вышивка на груди.",
+            price: 4990,
+            badge: "Хит продаж",
+            emoji: "🧥",
+            bg: "linear-gradient(135deg, #1f1c2c 0%, #3a3452 100%)"
+        },
+        {
+            id: 2,
+            game: "Чёрная книга",
+            title: "Артбук и энциклопедия быличек",
+            desc: "Твердый переплет, 240 страниц с концепт-артами, фольклорными справками и комментариями авторов.",
+            price: 3400,
+            badge: "Эксклюзив",
+            emoji: "📖",
+            bg: "linear-gradient(135deg, #2c1e16 0%, #4a3222 100%)"
+        },
+        {
+            id: 3,
+            game: "Русы против Ящеров",
+            title: "Набор пинов «Байкальская водица»",
+            desc: "4 металлических значка с горячей эмалью: Славянский зажим, Древний Рус, Ящер и Бочка воды.",
+            price: 1290,
+            badge: "В наличии",
+            emoji: "🛡️",
+            bg: "linear-gradient(135deg, #132a1e 0%, #1e4632 100%)"
+        },
+        {
+            id: 4,
+            game: "Atomic Heart",
+            title: "Шоппер «Предприятие 3826»",
+            desc: "Сверхпрочная саржа, внутренний карман на молнии и ретрофутуристичный принт с Близняшками.",
+            price: 1890,
+            badge: "Лимитка",
+            emoji: "👜",
+            bg: "linear-gradient(135deg, #3b1419 0%, #612028 100%)"
+        },
+        {
+            id: 5,
+            game: "Loop Hero",
+            title: "Саундтрек на двойном виниле",
+            desc: "180-граммовый цветной винил с ретро-синтвейв композициями и разворотным конвертом.",
+            price: 5500,
+            badge: "Предзаказ",
+            emoji: "💿",
+            bg: "linear-gradient(135deg, #182232 0%, #273854 100%)"
+        },
+        {
+            id: 6,
+            game: "Зайчик",
+            title: "Мягкая игрушка «Алиса»",
+            desc: "Высота 28 см, гипоаллергенный плюш, съемная лисья маска на резинке.",
+            price: 2790,
+            badge: "Хит продаж",
+            emoji: "🦊",
+            bg: "linear-gradient(135deg, #382214 0%, #5c371e 100%)"
+        }
+    ];
+
+    let cart = [];
+
+    function renderProducts(filter = 'all') {
+        const grid = document.getElementById('products-grid');
+        grid.innerHTML = '';
+
+        const filtered = filter === 'all' 
+            ? products 
+            : products.filter(p => p.game === filter);
+
+        filtered.forEach(product => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="card-visual" style="background: ${product.bg};">
+                    <span class="card-badge">${product.badge}</span>
+                    <div class="card-emoji">${product.emoji}</div>
+                </div>
+                <div class="card-body">
+                    <div class="game-tag">${product.game}</div>
+                    <div class="card-title">${product.title}</div>
+                    <div class="card-desc">${product.desc}</div>
+                    <div class="card-footer">
+                        <div class="card-price">${product.price.toLocaleString('ru-RU')} ₽</div>
+                        <button class="btn btn-sm" onclick="addToCart(${product.id})">В корзину</button>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function filterProducts(game, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderProducts(game);
+    }
+
+    function addToCart(id) {
+        const item = products.find(p => p.id === id);
+        cart.push(item);
+        updateCartUI();
+        showToast(`«${item.title}» добавлен в корзину`);
+    }
+
+    function removeFromCart(index) {
+        cart.splice(index, 1);
+        updateCartUI();
+    }
+
+    function updateCartUI() {
+        document.getElementById('cart-count').innerText = cart.length;
+        const container = document.getElementById('cart-items-container');
+        const totalBlock = document.getElementById('cart-total-block');
+        const orderForm = document.getElementById('order-form');
+
+        if (cart.length === 0) {
+            container.innerHTML = '<p style="color: var(--text-muted);">Корзина пока пуста</p>';
+            totalBlock.style.display = 'none';
+            orderForm.style.display = 'none';
+            return;
+        }
+
+        container.innerHTML = '';
+        let total = 0;
+
+        cart.forEach((item, index) => {
+            total += item.price;
+            const div = document.createElement('div');
+            div.className = 'cart-item';
+            div.innerHTML = `
+                <div class="cart-item-info">
+                    <h4>${item.title}</h4>
+                    <span>${item.game} • ${item.price.toLocaleString('ru-RU')} ₽</span>
+                </div>
+                <button class="cart-remove" onclick="removeFromCart(${index})">Удалить</button>
+            `;
+            container.appendChild(div);
+        });
+
+        document.getElementById('cart-total-price').innerText = `${total.toLocaleString('ru-RU')} ₽`;
+        totalBlock.style.display = 'flex';
+        orderForm.style.display = 'block';
+    }
+
+    function openModal(id) {
+        document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+    }
+
+    function showToast(text) {
+        const toast = document.getElementById('toast');
+        toast.innerText = text;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function submitOrder(e) {
+        e.preventDefault();
+        cart = [];
+        updateCartUI();
+        closeModal('cart-modal');
+        showToast('Заказ принят! Мы свяжемся с вами в ближайшее время.');
+    }
+
+    function submitStudio(e) {
+        e.preventDefault();
+        closeModal('studio-modal');
+        showToast('Заявка от студии отправлена! Ожидайте ответа.');
+        e.target.reset();
+    }
+
+    window.onclick = function(event) {
+        if (event.target.classList.contains('modal-overlay')) {
+            event.target.classList.remove('open');
+        }
+    }
+
+    renderProducts();
+</script>
+
+</body>
+</html>

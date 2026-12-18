@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ДРОП.РУ — мерч российских игровых студий</title>
+<style>
+  :root{
+    --bg:#0b0c10; --card:#15171e; --card2:#1c1f29;
+    --accent:#ff4655; --accent-h:#e03543;
+    --text:#f3f4f6; --muted:#9ca3af; --border:#262934; --ok:#10b981;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+  html{scroll-behavior:smooth}
+  a{color:inherit;text-decoration:none}
+
+  header{
+    position:sticky;top:0;z-index:100;display:flex;justify-content:space-between;align-items:center;
+    padding:16px 5%;background:rgba(11,12,16,.92);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .logo{font-size:23px;font-weight:900;letter-spacing:1px}
+  .logo span{color:var(--accent)}
+  nav{display:flex;gap:22px;align-items:center}
+  nav a{font-size:15px;font-weight:500;transition:color .2s}
+  nav a:hover{color:var(--accent)}
+  @media(max-width:640px){nav a:not(.cart-btn){display:none}}
+  .cart-btn{
+    background:var(--card);border:1px solid var(--border);color:var(--text);
+    padding:9px 16px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;
+    font-family:inherit;display:flex;align-items:center;gap:8px;transition:.2s;
+  }
+  .cart-btn:hover{border-color:var(--accent)}
+  .cart-badge{background:var(--accent);color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:700}
+
+  .hero{
+    text-align:center;padding:84px 20px 66px;
+    background:radial-gradient(circle at 50% 0%, #231924 0%, var(--bg) 70%);
+    border-bottom:1px solid var(--border);
+  }
+  .hero .tag{display:inline-block;background:rgba(255,70,85,.15);color:var(--accent);
+    padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;margin-bottom:20px;
+    border:1px solid rgba(255,70,85,.3)}
+  .hero h1{font-size:clamp(30px,5vw,50px);font-weight:800;max-width:840px;margin:0 auto 18px;line-height:1.14}
+  .hero p{color:var(--muted);font-size:18px;max-width:620px;margin:0 auto 32px}
+  .hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;
+    background:var(--accent);color:#fff;border:none;cursor:pointer;
+    padding:13px 26px;border-radius:9px;font-size:15px;font-weight:600;
+    font-family:inherit;transition:.2s;
+  }
+  .btn:hover{background:var(--accent-h);transform:translateY(-1px)}
+  .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .btn-outline:hover{background:var(--card);border-color:var(--muted);transform:none}
+
+  .section{max-width:1240px;margin:0 auto;padding:64px 5%}
+  .section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:28px}
+  .section-head h2{font-size:29px;font-weight:800}
+  .section-head p{color:var(--muted);margin-top:5px}
+
+  .filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:28px}
+  .chip-filter{
+    background:var(--card);border:1px solid var(--border);color:var(--muted);
+    padding:8px 16px;border-radius:20px;cursor:pointer;font-size:14px;
+    font-weight:500;font-family:inherit;transition:.2s;
+  }
+  .chip-filter:hover,.chip-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:22px}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;
+    overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,border-color .2s;
+  }
+  .card:hover{transform:translateY(-4px);border-color:#3a3f50}
+  .card-visual{height:200px;display:flex;align-items:center;justify-content:center;position:relative;font-size:56px}
+  .card-badge{
+    position:absolute;top:12px;left:12px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
+    padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;
+    text-transform:uppercase;letter-spacing:.5px;
+  }
+  .card-body{padding:18px;display:flex;flex-direction:column;flex-grow:1}
+  .game-tag{font-size:12px;color:var(--accent);text-transform:uppercase;font-weight:700;margin-bottom:6px;letter-spacing:.5px}
+  .card-title{font-size:17px;font-weight:700;margin-bottom:8px}
+  .card-desc{font-size:13px;color:var(--muted);margin-bottom:16px;flex-grow:1}
+  .card-footer{display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border)}
+  .card-price{font-size:19px;font-weight:800}
+  .btn-sm{padding:9px 16px;font-size:13px}
+
+  .banner{
+    background:linear-gradient(135deg,#191c26 0%, #12141b 100%);
+    border:1px solid #2e3344;border-radius:20px;padding:44px 40px;
+    display:flex;justify-content:space-between;align-items:center;gap:36px;flex-wrap:wrap;
+  }
+  .banner h2{font-size:30px;margin-bottom:12px}
+  .banner p{color:var(--muted);font-size:16px;margin-bottom:18px;max-width:620px}
+  .banner ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .banner li{font-size:14px}
+  .banner li::before{content:"✓ ";color:var(--ok);font-weight:bold}
+
+  /* Модалки */
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(5px);
+    display:none;justify-content:center;align-items:center;z-index:1000;padding:18px;
+  }
+  .overlay.open{display:flex}
+  .modal{
+    background:var(--card);border:1px solid var(--border);border-radius:16px;
+    width:100%;max-width:480px;padding:28px;position:relative;max-height:90vh;overflow-y:auto;
+  }
+  .modal-close{
+    position:absolute;top:16px;right:16px;background:none;border:none;
+    color:var(--muted);font-size:24px;cursor:pointer;line-height:1;
+  }
+  .modal-close:hover{color:#fff}
+  .modal h3{font-size:21px;margin-bottom:18px}
+  .form-group{margin-bottom:14px}
+  .form-group label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .form-group input,.form-group textarea{
+    width:100%;padding:12px;background:var(--bg);border:1px solid var(--border);
+    border-radius:9px;color:#fff;font-size:14px;font-family:inherit;
+  }
+  .form-group input:focus,.form-group textarea:focus{outline:none;border-color:var(--accent)}
+
+  .cart-item{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:12px 0;border-bottom:1px solid var(--border);gap:12px;
+  }
+  .cart-item-info h4{font-size:15px}
+  .cart-item-info span{font-size:13px;color:var(--muted)}
+  .cart-remove{background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;font-family:inherit}
+  .cart-total{display:flex;justify-content:space-between;font-size:18px;font-weight:800;margin:18px 0}
+  .empty{color:var(--muted);padding:8px 0}
+
+  .toast{
+    position:fixed;bottom:24px;right:24px;background:var(--card);
+    border:1px solid var(--ok);color:#fff;padding:14px 22px;border-radius:10px;
+    box-shadow:0 10px 25px rgba(0,0,0,.5);transform:translateY(120px);opacity:0;
+    transition:.3s;z-index:2000;font-size:14px;font-weight:500;max-width:320px;
+  }
+  .toast.show{transform:translateY(0);opacity:1}
+
+  footer{text-align:center;padding:40px 20px;color:var(--muted);border-top:1px solid var(--border);margin-top:50px;font-size:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <a href="#" class="logo">ДРОП<span>.РУ</span></a>
+  <nav>
+    <a href="#catalog">Каталог</a>
+    <a href="#studios">Студиям</a>
+    <button class="cart-btn" onclick="openModal('cart-modal')">
+      🛒 Корзина <span class="cart-badge" id="cart-count">0</span>
+    </button>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="tag">Официальный мерч российских студий</div>
+  <h1>Вещи из миров, которые ты любишь</h1>
+  <p>Худи, артбуки, значки, винил и коллекционка по лицензии от российских инди- и ААА-студий. Часть выручки идёт напрямую разработчикам.</p>
+  <div class="hero-actions">
+    <a href="#catalog" class="btn">Перейти к дропам</a>
+    <button class="btn btn-outline" onclick="openModal('studio-modal')">Я студия</button>
+  </div>
+</section>
+
+<section class="section" id="catalog">
+  <div class="section-head">
+    <div>
+      <h2>Актуальные коллекции</h2>
+      <p>Каждый принт и фигурка согласованы с авторами игр</p>
+    </div>
+  </div>
+
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section class="section" id="studios">
+  <div class="banner">
+    <div>
+      <h2>Делаете игру? Мы возьмём мерч на себя</h2>
+      <p>Дизайн, производство, склад, эквайринг и доставка по России и СНГ — под ключ. Вам остаётся только роялти.</p>
+      <ul>
+        <li>Разработка дизайна</li>
+        <li>Производство и контроль качества</li>
+        <li>Свой магазин и приём оплат</li>
+        <li>Доставка по России и СНГ</li>
+        <li>Прозрачные выплаты</li>
+        <li>Ноль вложений от студии</li>
+      </ul>
+    </div>
+    <div>
+      <button class="btn" onclick="openModal('studio-modal')">Подать заявку</button>
+    </div>
+  </div>
+</section>
+
+<footer>© 2026 ДРОП.РУ — магазин официального мерча российских игровых студий.</footer>
+
+<!-- Корзина -->
+<div class="overlay" id="cart-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('cart-modal')">&times;</button>
+    <h3>Ваша корзина</h3>
+    <div id="cart-items"><p class="empty">Корзина пока пуста</p></div>
+    <div class="cart-total" id="cart-total" style="display:none">
+      <span>Итого:</span><span id="cart-total-price">0 ₽</span>
+    </div>
+    <form id="order-form" style="display:none" onsubmit="submitOrder(event)">
+      <div class="form-group"><label>Имя</label>
+        <input type="text" required placeholder="Иван Иванов"></div>
+      <div class="form-group"><label>Telegram или Email</label>
+        <input type="text" required placeholder="@username или mail@example.ru"></div>
+      <div class="form-group"><label>Город доставки</label>
+        <input type="text" required placeholder="Москва"></div>
+      <button type="submit" class="btn" style="width:100%">Оформить заказ</button>
+    </form>
+  </div>
+</div>
+
+<!-- Заявка студии -->
+<div class="overlay" id="studio-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('studio-modal')">&times;</button>
+    <h3>Заявка на выпуск мерча</h3>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:16px">Расскажите о вашей игре — концепт коллекции предложим в течение 2 дней.</p>
+    <form onsubmit="submitStudio(event)">
+      <div class="form-group"><label>Студия или команда</label>
+        <input type="text" required placeholder="Название"></div>
+      <div class="form-group"><label>Игра / ссылка</label>
+        <input type="text" required placeholder="https://store.steampowered.com/..."></div>
+      <div class="form-group"><label>Контакт (Telegram / Email)</label>
+        <input type="text" required placeholder="@producer_tg"></div>
+      <div class="form-group"><label>Пожелания (необязательно)</label>
+        <textarea rows="2" placeholder="Что хотите выпустить"></textarea></div>
+      <button type="submit" class="btn" style="width:100%">Отправить заявку</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var products = [
+  {id:1, game:"Tiny Bunny", title:"Оверсайз худи «Лесной Хозяин»", desc:"Плотный чёрный хлопок 420 г/м², светоотражающий принт маски на спине и вышивка на груди.", price:4990, badge:"Хит продаж", emoji:"🧥", bg:"linear-gradient(135deg,#1f1c2c,#3a3452)"},
+  {id:2, game:"Чёрная книга", title:"Артбук и энциклопедия быличек", desc:"Твёрдый переплёт, 240 страниц с концепт-артами, фольклорными справками и комментариями авторов.", price:3400, badge:"Эксклюзив", emoji:"📖", bg:"linear-gradient(135deg,#2c1e16,#4a3222)"},
+  {id:3, game:"Русы против Ящеров", title:"Набор пинов «Байкальская водица»", desc:"4 металлических значка с горячей эмалью: зажим, Древний Рус, Ящер и Бочка воды.", price:1290, badge:"В наличии", emoji:"🛡️", bg:"linear-gradient(135deg,#132a1e,#1e4632)"},
+  {id:4, game:"Atomic Heart", title:"Шоппер «Предприятие 3826»", desc:"Сверхпрочная саржа, внутренний карман на молнии и ретрофутуристичный принт.", price:1890, badge:"Лимитка", emoji:"👜", bg:"linear-gradient(135deg,#3b1419,#612028)"},
+  {id:5, game:"Loop Hero", title:"Саундтрек на двойном виниле", desc:"180-граммовый цветной винил с ретро-синтвейв композициями и разворотным конвертом.", price:5500, badge:"Предзаказ", emoji:"💿", bg:"linear-gradient(135deg,#182232,#273854)"},
+  {id:6, game:"Tiny Bunny", title:"Мягкая игрушка «Алиса»", desc:"Высота 28 см, гипоаллергенный плюш, съёмная лисья маска на резинке.", price:2790, badge:"Хит продаж", emoji:"🦊", bg:"linear-gradient(135deg,#382214,#5c371e)"},
+  {id:7, game:"Atomic Heart", title:"Кружка «Полимер»", desc:"Керамика 350 мл, меняющий цвет принт и термостойкое покрытие.", price:990, badge:"Новинка", emoji:"☕", bg:"linear-gradient(135deg,#2a1420,#4a1e30)"},
+  {id:8, game:"Смута", title:"Футболка «Смутное время»", desc:"Хлопок 200 г/м², прямой крой, принт в стиле старинных гравюр.", price:2190, badge:"В наличии", emoji:"👕", bg:"linear-gradient(135deg,#2a2210,#4a3a18)"},
+  {id:9, game:"Metro Exodus", title:"Кепка «Аврора»", desc:"Шестипанельная кепка с вышитым логотипом и металлической пряжкой.", price:1590, badge:"В наличии", emoji:"🧢", bg:"linear-gradient(135deg,#1a1a22,#2e2e3c)"}
+];
+
+var cart = [];
+var activeFilter = "Все";
+
+function renderFilters() {
+  var games = ["Все"];
+  products.forEach(function(p){ if(games.indexOf(p.game) === -1) games.push(p.game); });
+  var box = document.getElementById("filters");
+  box.innerHTML = "";
+  games.forEach(function(g){
+    var b = document.createElement("button");
+    b.className = "chip-filter" + (g === activeFilter ? " active" : "");
+    b.textContent = g;
+    b.onclick = function(){ activeFilter = g; renderFilters(); renderProducts(); };
+    box.appendChild(b);
+  });
+}
+
+function renderProducts() {
+  var grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  var list = products.filter(function(p){ return activeFilter === "Все" || p.game === activeFilter; });
+  list.forEach(function(p){
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      '<div class="card-visual" style="background:'+p.bg+'">'+
+        '<span class="card-badge">'+p.badge+'</span>'+p.emoji+
+      '</div>'+
+      '<div class="card-body">'+
+        '<div class="game-tag">'+p.game+'</div>'+
+        '<div class="card-title">'+p.title+'</div>'+
+        '<div class="card-desc">'+p.desc+'</div>'+
+        '<div class="card-footer">'+
+          '<div class="card-price">'+p.price.toLocaleString("ru-RU")+' ₽</div>'+
+          '<button class="btn btn-sm" onclick="addToCart('+p.id+')">В корзину</button>'+
+        '</div>'+
+      '</div>';
+    grid.appendChild(card);
+  });
+}
+
+function addToCart(id) {
+  var item = products.find(function(p){ return p.id === id; });
+  cart.push(item);
+  updateCart();
+  showToast("«"+item.title+"» добавлен в корзину");
+}
+
+function removeFromCart(index) {
+  cart.splice(index, 1);
+  updateCart();
+}
+
+function updateCart() {
+  document.getElementById("cart-count").textContent = cart.length;
+  var box = document.getElementById("cart-items");
+  var totalBox = document.getElementById("cart-total");
+  var form = document.getElementById("order-form");
+
+  if (cart.length === 0) {
+    box.innerHTML = '<p class="empty">Корзина пока пуста</p>';
+    totalBox.style.display = "none";
+    form.style.display = "none";
+    return;
+  }
+
+  box.innerHTML = "";
+  var total = 0;
+  cart.forEach(function(item, i){
+    total += item.price;
+    var row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML =
+      '<div class="cart-item-info"><h4>'+item.title+'</h4>'+
+      '<span>'+item.game+' • '+item.price.toLocaleString("ru-RU")+' ₽</span></div>'+
+      '<button class="cart-remove" onclick="removeFromCart('+i+')">Удалить</button>';
+    box.appendChild(row);
+  });
+  document.getElementById("cart-total-price").textContent = total.toLocaleString("ru-RU") + " ₽";
+  totalBox.style.display = "flex";
+  form.style.display = "block";
+}
+
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+
+var toastTimer;
+function showToast(text) {
+  var t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+}
+
+function submitOrder(e) {
+  e.preventDefault();
+  cart = [];
+  updateCart();
+  closeModal("cart-modal");
+  showToast("Заказ принят! Свяжемся с вами в ближайшее время.");
+  e.target.reset();
+}
+
+function submitStudio(e) {
+  e.preventDefault();
+  closeModal("studio-modal");
+  showToast("Заявка отправлена! Ответим в течение 2 дней.");
+  e.target.reset();
+}
+
+document.querySelectorAll(".overlay").forEach(function(o){
+  o.addEventListener("click", function(e){ if(e.target === o) o.classList.remove("open"); });
+});
+
+renderFilters();
+renderProducts();
+</script>
+</body>
+</html>
